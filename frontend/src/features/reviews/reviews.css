@@ -1,0 +1,139 @@
+@import "../enrollments/styles/m4-base.css";
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.rating-stars,
+.rating-input span[aria-hidden="true"] {
+    color: var(--m4-color-clay, #A34532);
+    letter-spacing: 2px;
+}
+
+.rating-input {
+    border: none;
+    padding: 0;
+}
+
+.rating-input label {
+    cursor: pointer;
+    font-size: 1.5rem;
+}
+
+.rating-input input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+}
+
+.rating-input input[type="radio"]:focus-visible + span {
+    outline: 2px solid var(--m4-color-clay, #A34532);
+}
+
+.review-list {
+    display: grid;
+    gap: var(--m4-space-md, 16px);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.review-list li p {
+    margin: var(--m4-space-sm, 8px) 0;
+    line-height: 1.5;
+}
+
+.review-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    max-width: 32rem;
+}
+
+.review-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.moderation-actions {
+    display: flex;
+    gap: var(--m4-space-sm, 8px);
+    margin-top: var(--m4-space-md, 16px);
+}
+
+.m5-eyebrow {
+    color: var(--m4-color-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    margin: 0 0 var(--m4-space-md);
+}
+
+.m5-reviews h2 {
+    font-family: var(--m4-font-heading);
+    font-weight: 400;
+    font-size: 1.5rem;
+    margin: 0 0 var(--m4-space-md);
+}
+
+.m5-rating-card {
+    border-top: 3px solid var(--m4-color-teal);
+    font-size: 1.125rem;
+}
+
+.m5-rating-card .rating-stars {
+    font-size: 1.5rem;
+}
+
+.m5-section {
+    margin-top: var(--m4-space-xl);
+}
+
+.m5-panel-note {
+    margin-top: var(--m4-space-xl);
+}
+
+.m5-label {
+    font-weight: 600;
+}
+
+.m5-textarea {
+    padding: var(--m4-space-sm);
+    border: 1px solid var(--m4-color-border);
+    border-radius: var(--m4-radius-sm);
+    background-color: #FFFFFF;
+    color: var(--m4-color-text);
+    font: inherit;
+}
+
+.m5-counter,
+.m5-meta {
+    color: var(--m4-color-muted);
+    font-size: 0.8125rem;
+}
+
+.m5-meta a {
+    color: var(--m4-color-primary);
+}
+
+.m5-empty {
+    color: var(--m4-color-muted);
+}
+
+.m5-reviews .m4-feedback-message {
+    margin: var(--m4-space-md) 0;
+}
+
+.m5-back-link {
+    display: inline-block;
+    margin-bottom: var(--m4-space-lg);
+    text-decoration: none;
+}

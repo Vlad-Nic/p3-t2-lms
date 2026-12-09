@@ -1,0 +1,3 @@
+# Playwright (M2 Step 23): generated reports, not source
+playwright-report/
+test-results/

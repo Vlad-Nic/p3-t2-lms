@@ -1,0 +1,163 @@
+.m4-eyebrow {
+    color: var(--m4-color-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    margin: 0 0 var(--m4-space-md);
+}
+
+.m4-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--m4-space-md);
+    margin-bottom: var(--m4-space-xl);
+}
+
+.m4-learning-metric {
+    border-top: 3px solid var(--m4-color-teal);
+}
+
+.m4-learning-section {
+    margin-top: var(--m4-space-xl);
+}
+
+.m4-learning-section>h2 {
+    font-family: var(--m4-font-heading);
+    font-weight: 400;
+    font-size: 1.5rem;
+}
+
+.m4-theme .m4-course-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: var(--m4-space-xl);
+    align-items: stretch;
+}
+
+.m4-theme .m4-card.m4-enrollment-card {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.m4-course-banner {
+    height: 85px;
+    background: var(--m4-color-track);
+    display: flex;
+    align-items: center;
+    padding: 20px;
+}
+
+.m4-course-decoration {
+    display: block;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--m4-color-teal);
+    border-radius: 50%;
+    position: relative;
+}
+
+.m4-course-decoration::after {
+    content: "";
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    top: 8px;
+    left: 24px;
+    background: var(--m4-color-citron);
+    border-radius: 50%;
+}
+
+.m4-card-content {
+    padding: var(--m4-space-lg);
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.m4-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--m4-space-sm);
+}
+
+.m4-category {
+    padding: 5px 9px;
+    border-radius: var(--m4-radius-full);
+    font-size: 0.7rem;
+    font-weight: 600;
+    background: var(--m4-color-track);
+    color: var(--m4-color-teal);
+}
+
+.m4-card-content h2 {
+    font-size: 1.2rem;
+    margin-bottom: var(--m4-space-sm);
+}
+
+.m4-card-content p {
+    color: var(--m4-color-muted);
+    line-height: 1.5;
+}
+
+.m4-enrollment-date {
+    font-size: 0.8rem;
+    color: var(--m4-color-muted);
+}
+
+.m4-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--m4-space-sm);
+    margin-top: auto;
+    padding-top: var(--m4-space-md);
+}
+
+.m4-learning-feedback {
+    margin-bottom: var(--m4-space-md);
+}
+
+.m4-load-failure {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--m4-space-md);
+    margin-top: var(--m4-space-lg);
+}
+
+.m4-load-failure .m4-feedback-message {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+@media (max-width: 600px) {
+
+    .m4-summary-grid,
+    .m4-theme .m4-course-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.m4-learning-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--m4-space-md);
+    margin-bottom: var(--m4-space-md);
+}
+
+.m4-learning-section-heading h2 {
+    font-family: var(--m4-font-heading);
+    font-weight: 400;
+    font-size: 1.5rem;
+    margin: 0;
+}
+
+.m4-history-fallback {
+    margin-bottom: var(--m4-space-lg);
+}

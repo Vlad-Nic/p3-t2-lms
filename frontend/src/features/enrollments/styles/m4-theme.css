@@ -1,0 +1,51 @@
+/* Module 4 — Enrollment & Assessment design tokens */
+
+.m4-theme {
+    /* Team color palette */
+    --m4-color-evergreen: #173B3A;
+    --m4-color-teal: #236B63;
+    --m4-color-clay: #A34532;
+    --m4-color-citron: #D8E3A1;
+    --m4-color-paper: #F5F2E8;
+
+    /* Supporting colors */
+    --m4-color-surface: #FFFEF8;
+    --m4-color-muted: #536B66;
+    --m4-color-border: #CDD5CC;
+    --m4-color-track: #E5EBE1;
+    --m4-color-error-background: #F8EAE6;
+
+    /* Semantic colors */
+    --m4-color-text: var(--m4-color-evergreen);
+    --m4-color-primary: var(--m4-color-teal);
+    --m4-color-error: var(--m4-color-clay);
+    --m4-color-success: var(--m4-color-citron);
+    --m4-color-background: var(--m4-color-paper);
+
+    /* Typography */
+    --m4-font-heading: Georgia, "Times New Roman", serif;
+    --m4-font-body: Arial, Helvetica, sans-serif;
+
+    /* Spacing */
+    --m4-space-xs: 4px;
+    --m4-space-sm: 8px;
+    --m4-space-md: 16px;
+    --m4-space-lg: 24px;
+    --m4-space-xl: 32px;
+    --m4-space-2xl: 48px;
+
+    /* Border radius */
+    --m4-radius-sm: 4px;
+    --m4-radius-md: 8px;
+    --m4-radius-lg: 12px;
+    --m4-radius-full: 999px;
+
+    /* Accessibility */
+    --m4-focus-ring: 2px solid var(--m4-color-clay);
+
+    /* Transitions */
+    --m4-transition: 150ms ease;
+
+    font-family: var(--m4-font-body);
+    color: var(--m4-color-text);
+}

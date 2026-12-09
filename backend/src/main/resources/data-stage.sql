@@ -1,0 +1,2 @@
+-- Stage seed placeholder: synthetic, team-scoped records only.
+-- Coordinate loading with M1; never copy production personal data.

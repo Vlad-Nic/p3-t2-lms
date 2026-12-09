@@ -1,0 +1,1 @@
+ALTER TABLE reviews ADD CONSTRAINT fk_reviews_enrollment FOREIGN KEY (enrollment_id) REFERENCES enrollment (id);

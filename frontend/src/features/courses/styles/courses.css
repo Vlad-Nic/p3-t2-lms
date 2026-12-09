@@ -1,0 +1,301 @@
+/* Module 2 "Fieldwork / Learn" look (Step 25), from the team design reference.
+   Every rule is scoped under .m2-courses, so other modules' pages are untouched.
+   Colors carry meaning:
+     evergreen = text and headings, teal = actions and links,
+     clay = focus ring and errors, citron = tags and highlights, paper = page. */
+.m2-courses {
+    --m2-evergreen: #173b3a;
+    --m2-teal: #236b63;
+    --m2-teal-dark: #1b5650;
+    --m2-clay: #a34532;
+    --m2-citron: #d8e3a1;
+    --m2-paper: #f5f2e8;
+    --m2-card: #fdfcf7;
+    --m2-line: #d9d6c8;
+    --m2-muted: #5c6b69;
+    --m2-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+
+    background: var(--m2-paper);
+    color: var(--m2-evergreen);
+    padding: 2rem clamp(1rem, 4vw, 3rem);
+    border-radius: 12px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+}
+
+.m2-courses h1,
+.m2-courses h2 {
+    font-family: var(--m2-serif);
+    font-weight: 400;
+    color: var(--m2-evergreen);
+}
+
+.m2-courses h1 {
+    font-size: clamp(1.8rem, 3vw, 2.4rem);
+    margin: 0 0 0.25rem;
+}
+
+.m2-courses a {
+    color: var(--m2-teal);
+    font-weight: 600;
+}
+
+/* Clay focus ring: easy to see on every control (keyboard users). */
+.m2-courses :focus-visible {
+    outline: 3px solid var(--m2-clay);
+    outline-offset: 2px;
+}
+
+.m2-courses button {
+    background: var(--m2-teal);
+    color: #fff;
+    border: 1px solid var(--m2-teal);
+    border-radius: 6px;
+    padding: 0.5rem 1rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.m2-courses button:hover:not(:disabled) {
+    background: var(--m2-teal-dark);
+}
+
+.m2-courses button:disabled {
+    background: transparent;
+    color: var(--m2-muted);
+    border-color: var(--m2-line);
+    cursor: not-allowed;
+}
+
+.m2-courses input,
+.m2-courses select,
+.m2-courses textarea {
+    font: inherit;
+    color: var(--m2-evergreen);
+    background: var(--m2-card);
+    border: 1px solid var(--m2-line);
+    border-radius: 6px;
+    padding: 0.55rem 0.75rem;
+}
+
+.m2-courses label {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.m2-courses [role="alert"] {
+    color: var(--m2-clay);
+    border-left: 4px solid var(--m2-clay);
+    padding: 0.5rem 0.75rem;
+    background: #f8e9e4;
+    border-radius: 4px;
+}
+
+.m2-courses [role="status"] {
+    color: var(--m2-muted);
+}
+
+/* ---------- catalogue ---------- */
+.m2-catalogue__tagline {
+    font-family: var(--m2-serif);
+    font-size: 1.25rem;
+    margin: 0;
+}
+
+.m2-catalogue__subtitle {
+    color: var(--m2-muted);
+    margin: 0 0 1.25rem;
+}
+
+.m2-catalogue__controls {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.m2-catalogue__controls > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.m2-catalogue__controls input[type="search"] {
+    flex: 1 1 20rem;
+}
+
+/* Category quick-pick chips (citron = selected). */
+.m2-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.m2-courses .m2-chip {
+    background: transparent;
+    color: var(--m2-evergreen);
+    border: 1px solid var(--m2-line);
+    border-radius: 999px;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.m2-courses .m2-chip[aria-pressed="true"],
+.m2-courses .m2-chip:hover:not(:disabled) {
+    background: var(--m2-citron);
+    border-color: var(--m2-citron);
+    color: var(--m2-evergreen);
+}
+
+/* Course cards: grid of cards, each with a soft top band. */
+.m2-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.m2-card {
+    height: 100%;
+    background: var(--m2-card);
+    border: 1px solid var(--m2-line);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.m2-card__band {
+    height: 3.5rem;
+    background:
+        radial-gradient(circle at 2.6rem 50%, var(--m2-citron) 0 0.7rem, transparent 0.75rem),
+        radial-gradient(circle at 1.9rem 50%, transparent 0 0.95rem, var(--m2-teal) 1rem 1.08rem, transparent 1.12rem),
+        #e4e9df;
+}
+
+.m2-card__body {
+    padding: 0.9rem 1rem 1.1rem;
+}
+
+.m2-card h2 {
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 1.05rem;
+    margin: 0.4rem 0 0.25rem;
+}
+
+.m2-card h2 a {
+    color: var(--m2-evergreen);
+    text-decoration: none;
+}
+
+.m2-card h2 a:hover {
+    color: var(--m2-teal);
+    text-decoration: underline;
+}
+
+.m2-card p {
+    margin: 0.2rem 0;
+    font-size: 0.9rem;
+}
+
+.m2-card__meta {
+    color: var(--m2-muted);
+}
+
+.m2-tag {
+    display: inline-block;
+    background: var(--m2-citron);
+    color: var(--m2-evergreen);
+    border-radius: 999px;
+    padding: 0.1rem 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* Loading skeleton cards (decorative; the status text is what screen readers hear). */
+.m2-skeleton {
+    background: var(--m2-card);
+    border: 1px solid var(--m2-line);
+    border-radius: 10px;
+    height: 9rem;
+    animation: m2-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes m2-pulse {
+    50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .m2-skeleton { animation: none; }
+}
+
+/* Empty results panel (dashed, like the design's "Empty results"). */
+.m2-empty {
+    border: 2px dashed var(--m2-line);
+    border-radius: 10px;
+    padding: 2rem 1rem;
+    text-align: center;
+    font-weight: 700;
+}
+
+.m2-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+/* ---------- details and management ---------- */
+.m2-courses section[aria-label="Objectives"],
+.m2-courses section[aria-label="Prerequisites"] {
+    background: var(--m2-card);
+    border: 1px solid var(--m2-line);
+    border-radius: 10px;
+    padding: 0.5rem 1.25rem 1rem;
+    margin-top: 1rem;
+}
+
+.m2-courses table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--m2-card);
+    border: 1px solid var(--m2-line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.m2-courses th,
+.m2-courses td {
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--m2-line);
+}
+
+.m2-courses th {
+    background: #e4e9df;
+    font-size: 0.85rem;
+}
+
+.m2-courses td button {
+    margin: 0.1rem 0.25rem 0.1rem 0;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.85rem;
+}
+
+.m2-courses form {
+    display: grid;
+    gap: 0.6rem;
+    max-width: 40rem;
+}

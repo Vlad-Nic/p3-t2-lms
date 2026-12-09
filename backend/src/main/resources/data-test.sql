@@ -1,0 +1,3 @@
+-- Deterministic test seed placeholder; populate after schema approval.
+-- At least 10 valid records per table, with team-scoped constraints.
+-- Load explicitly from tests; do not seed the shared development database.

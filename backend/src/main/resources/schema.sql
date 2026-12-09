@@ -1,0 +1,3 @@
+-- Bootstrap schema export placeholder.
+-- Flyway db/migration scripts are authoritative.
+-- Populate from the agreed canonical schema; do not run alongside Flyway.

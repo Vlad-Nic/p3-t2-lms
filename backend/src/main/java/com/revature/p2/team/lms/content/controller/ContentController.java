@@ -1,0 +1,279 @@
+package com.revature.p2.team.lms.content.controller;
+
+import com.revature.p2.team.lms.content.domain.CourseModule;
+import org.springframework.security.access.prepost.PreAuthorize;
+import com.revature.p2.team.lms.content.domain.LearnerProgress;
+import com.revature.p2.team.lms.content.domain.Lesson;
+import com.revature.p2.team.lms.content.domain.LearningResource;
+import com.revature.p2.team.lms.content.dto.CourseProgressResponse;
+import com.revature.p2.team.lms.content.dto.CreateLessonRequest;
+import com.revature.p2.team.lms.content.dto.CreateModuleRequest;
+import com.revature.p2.team.lms.content.dto.LessonResponse;
+import com.revature.p2.team.lms.content.dto.ModuleResponse;
+import com.revature.p2.team.lms.content.dto.ProgressRequest;
+import com.revature.p2.team.lms.content.dto.ProgressResponse;
+import com.revature.p2.team.lms.content.dto.ReorderModulesRequest;
+import com.revature.p2.team.lms.content.dto.ResourceResponse;
+import com.revature.p2.team.lms.content.dto.CreateResourceRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
+import com.revature.p2.team.lms.content.dto.UpdateLessonRequest;
+import com.revature.p2.team.lms.content.dto.UpdateModuleRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
+
+import com.revature.p2.team.lms.content.service.ContentService;
+import com.revature.p2.team.lms.enrollment.service.EnrollmentCompletionService;
+import org.springframework.security.access.AccessDeniedException;
+
+import jakarta.validation.Valid;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/v1")
+public class ContentController {
+
+    private final ContentService contentService;
+    private final EnrollmentCompletionService enrollmentCompletionService;
+
+    // Constructor injection
+    public ContentController(ContentService contentService, EnrollmentCompletionService enrollmentCompletionService) {
+        this.contentService = contentService;
+        this.enrollmentCompletionService = enrollmentCompletionService;
+    }
+
+    // --------------------------------------------------
+    // 1. GET COURSE CONTENT
+    // --------------------------------------------------
+
+    @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
+    @GetMapping("/courses/{courseId}/content")
+    public ResponseEntity<List<ModuleResponse>> getCourseContent(
+        @PathVariable Long courseId
+    ) {
+        return ResponseEntity.ok(contentService.getCourseContent(courseId));
+    }
+
+    // --------------------------------------------------
+    // 2. CREATE MODULE
+    // --------------------------------------------------
+
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @PostMapping("/courses/{courseId}/modules")
+    public ResponseEntity<ModuleResponse> createModule(
+        @PathVariable Long courseId,
+        @Valid @RequestBody CreateModuleRequest request
+    ) {
+
+        CourseModule module = contentService.createModule(courseId, request.getTitle(), request.getDescription(), request.getCreatedBy());
+
+        return ResponseEntity.status(201).body(convertToModuleResponse(module));
+    }
+
+    // --------------------------------------------------
+    // 3. REORDER MODULES
+    // --------------------------------------------------
+
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @PutMapping("/courses/{courseId}/modules/reorder")
+    public ResponseEntity<List<ModuleResponse>> reorderModules(
+        @PathVariable Long courseId,
+        @Valid @RequestBody ReorderModulesRequest request
+    ) {
+
+        List<CourseModule> modules = contentService.reorderModules(courseId, request.getOrderedModuleIds());
+
+        List<ModuleResponse> response = modules.stream().map(this::convertToModuleResponse).collect(Collectors.toList());
+
+        return ResponseEntity.ok(response);
+    }
+
+    // --------------------------------------------------
+    // 4. ADD LESSON
+    // --------------------------------------------------
+
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @PostMapping("/modules/{moduleId}/lessons")
+    public ResponseEntity<LessonResponse> addLesson(
+        @PathVariable Long moduleId,
+        @Valid @RequestBody CreateLessonRequest request
+    ) {
+
+        Lesson lesson = contentService.addLesson(moduleId, request.getTitle(), request.getDescription(), request.isRequired(), request.getCreatedBy());
+
+        return ResponseEntity.status(201).body(convertToLessonResponse(lesson));
+    }
+    
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @PostMapping("/lessons/{lessonId}/resources")
+    public ResponseEntity<ResourceResponse> addResource(
+        @PathVariable Long lessonId,
+        @Valid @RequestBody CreateResourceRequest request
+    ) {
+
+        LearningResource resource = contentService.addResource(
+            lessonId,
+            request.getTitle(),
+            request.getDescription(),
+            request.getResourceType(),
+            request.getResourceUrl(),
+            request.getFileName(),
+            request.getMimeType(),
+            request.getCreatedBy()
+        );
+
+        return ResponseEntity.status(201).body(convertToResourceResponse(resource));
+    }
+
+    // --------------------------------------------------
+    // 5. UPDATE LEARNER PROGRESS
+    // --------------------------------------------------
+
+    @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
+    @PutMapping("/learners/{learnerId}/lessons/{lessonId}/progress")
+    public ResponseEntity<ProgressResponse> updateProgress(
+        @PathVariable Long learnerId,
+        @PathVariable Long lessonId,
+        @Valid @RequestBody ProgressRequest request
+    ) {
+
+        LearnerProgress progress = contentService.updateProgress(learnerId, lessonId, request.getProgressPercent());
+        synchronizeEnrollmentCompletion(learnerId, lessonId);
+
+        return ResponseEntity.ok(convertToProgressResponse(progress));
+    }
+
+    // --------------------------------------------------
+    // 6. MARK LESSON COMPLETE
+    // --------------------------------------------------
+
+    @PostMapping("/learners/{learnerId}/lessons/{lessonId}/complete")
+    public ResponseEntity<ProgressResponse> markComplete(
+        @PathVariable Long learnerId,
+        @PathVariable Long lessonId
+    ) {
+
+        LearnerProgress progress = contentService.markComplete(learnerId, lessonId);
+        synchronizeEnrollmentCompletion(learnerId, lessonId);
+
+        return ResponseEntity.ok(convertToProgressResponse(progress));
+    }
+
+    // --------------------------------------------------
+    // 7. CHECK COURSE COMPLETION
+    // --------------------------------------------------
+
+    @GetMapping("/learners/{learnerId}/courses/{courseId}/completion")
+    public ResponseEntity<Boolean> isCourseComplete(
+        @PathVariable Long learnerId,
+        @PathVariable Long courseId
+    ) {
+
+        boolean completed = contentService.isCourseComplete(learnerId, courseId);
+
+        return ResponseEntity.ok(completed);
+    }
+
+    // --------------------------------------------------
+    // ENTITY TO DTO CONVERSION
+    // --------------------------------------------------
+
+    private ModuleResponse convertToModuleResponse(
+        CourseModule module
+    ) {
+
+        List<LessonResponse> lessons = module.getLessons().stream().map(this::convertToLessonResponse).collect(Collectors.toList());
+
+        return new ModuleResponse(module.getId(), module.getCourseId(), module.getTitle(), module.getDescription(), module.getPosition(), lessons);
+    }
+
+    private LessonResponse convertToLessonResponse(Lesson lesson) {
+
+        List<ResourceResponse> resources = lesson.getResources().stream().map(this::convertToResourceResponse).collect(Collectors.toList());
+
+        return new LessonResponse(lesson.getId(), lesson.getModule().getId(), lesson.getTitle(), lesson.getDescription(), lesson.getPosition(), lesson.isRequired(), resources);
+    }
+
+    private ResourceResponse convertToResourceResponse(LearningResource resource) {
+
+        return new ResourceResponse(resource.getId(), resource.getTitle(), resource.getDescription(),resource.getResourceType(), resource.getResourceUrl(), resource.getFileName(), resource.getMimeType(), resource.getDisplayOrder());
+    }
+
+    private void synchronizeEnrollmentCompletion(Long learnerId, Long lessonId) {
+        contentService.findCourseIdForLesson(lessonId).ifPresent(courseId -> {
+            try {
+                enrollmentCompletionService.synchronizeCompletion(learnerId, courseId);
+            } catch (AccessDeniedException notEnrolledLearner) {
+                return;
+            }
+        });
+    }
+
+    private ProgressResponse convertToProgressResponse(LearnerProgress progress) {
+
+        return new ProgressResponse(progress.getId(), progress.getLearnerId(), progress.getLesson().getId(), progress.getStatus(), progress.getProgressPercent(), progress.getStartedAt(), progress.getCompletedAt());
+    }
+    
+    @GetMapping("/learners/{learnerId}/courses/{courseId}/progress")
+    public ResponseEntity<CourseProgressResponse> getCourseProgress(
+        @PathVariable Long learnerId,
+        @PathVariable Long courseId
+    ) {
+        return ResponseEntity.ok(contentService.getCourseProgress(learnerId, courseId));
+    }
+    
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @PutMapping("/modules/{moduleId}")
+    public ResponseEntity<ModuleResponse> updateModule(
+        @PathVariable Long moduleId,
+        @Valid @RequestBody UpdateModuleRequest request
+    ) {
+
+        CourseModule module = contentService.updateModule(
+            moduleId,
+            request.getTitle(),
+            request.getDescription()
+        );
+
+        return ResponseEntity.ok(convertToModuleResponse(module));
+    }
+    
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @DeleteMapping("/modules/{moduleId}")
+    public ResponseEntity<Void> deleteModule(@PathVariable Long moduleId) {
+
+        contentService.deleteModule(moduleId);
+
+        return ResponseEntity.noContent().build();
+    }
+    
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @PutMapping("/lessons/{lessonId}")
+    public ResponseEntity<LessonResponse> updateLesson(
+        @PathVariable Long lessonId,
+        @Valid @RequestBody UpdateLessonRequest request
+    ) {
+
+        Lesson lesson = contentService.updateLesson(
+            lessonId,
+            request.getTitle(),
+            request.getDescription(),
+            request.isRequired()
+        );
+
+        return ResponseEntity.ok(convertToLessonResponse(lesson));
+    }
+    
+    @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
+    @DeleteMapping("/lessons/{lessonId}")
+    public ResponseEntity<Void> deleteLesson(@PathVariable Long lessonId) {
+
+        contentService.deleteLesson(lessonId);
+
+        return ResponseEntity.noContent().build();
+    }
+}
+

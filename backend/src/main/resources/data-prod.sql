@@ -1,0 +1,2 @@
+-- Production seed placeholder: approved reference data only.
+-- No demo credentials or personal data. Loading requires explicit approval.

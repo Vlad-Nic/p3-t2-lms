@@ -1,0 +1,249 @@
+/* Team theme: "Fieldwork / Learn" (from the team design reference: colour palette +
+   catalogue wireframe). Imported once in src/main.jsx, so every page gets it.
+   Rules here use plain element selectors (low priority), so any module's own
+   class styles still win. Colours carry one meaning each:
+     evergreen = text, navigation, headings
+     teal      = actions, links, active selection
+     clay      = focus ring, errors
+     citron    = highlights, selected markers, success tint
+     paper     = page background */
+:root {
+    --lms-evergreen: #173b3a;
+    --lms-teal: #236b63;
+    --lms-teal-dark: #1b5650;
+    --lms-teal-tint: #e3ece7;
+    --lms-clay: #a34532;
+    --lms-clay-tint: #f6e5df;
+    --lms-citron: #d8e3a1;
+    --lms-paper: #f5f2e8;
+    --lms-card: #fdfcf7;
+    --lms-line: #d9d6c8;
+    --lms-muted: #5c6b69;
+    --lms-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --lms-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --lms-radius: 8px;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--lms-paper);
+    color: var(--lms-evergreen);
+    font-family: var(--lms-sans);
+    line-height: 1.5;
+}
+
+h1,
+h2 {
+    font-family: var(--lms-serif);
+    font-weight: 400;
+    color: var(--lms-evergreen);
+}
+
+h3,
+h4 {
+    color: var(--lms-evergreen);
+}
+
+a {
+    color: var(--lms-teal);
+}
+
+a:hover {
+    color: var(--lms-teal-dark);
+}
+
+/* Clay focus ring on every control, so keyboard users always see where they are. */
+:focus-visible {
+    outline: 3px solid var(--lms-clay);
+    outline-offset: 2px;
+}
+
+/* Buttons: outlined teal by default, solid teal for the main (submit) action. */
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid var(--lms-teal);
+    border-radius: 6px;
+    background: var(--lms-card);
+    color: var(--lms-teal);
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background: var(--lms-teal-tint);
+}
+
+button[type="submit"] {
+    background: var(--lms-teal);
+    color: #fff;
+}
+
+button[type="submit"]:hover:not(:disabled) {
+    background: var(--lms-teal-dark);
+}
+
+button:disabled {
+    border-color: var(--lms-line);
+    background: transparent;
+    color: var(--lms-muted);
+    cursor: not-allowed;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+    font: inherit;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--lms-line);
+    border-radius: 6px;
+    background: var(--lms-card);
+    color: var(--lms-evergreen);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--lms-teal);
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    background: var(--lms-card);
+}
+
+th {
+    background: var(--lms-teal-tint);
+    color: var(--lms-evergreen);
+    text-align: left;
+}
+
+[role="alert"] {
+    color: var(--lms-clay);
+}
+
+/* ---- App shell (AppLayout + NavBar) ---- */
+.lms-header {
+    padding: 0.9rem clamp(1rem, 4vw, 2rem);
+    background: var(--lms-card);
+    border-bottom: 1px solid var(--lms-line);
+}
+
+.lms-nav {
+    display: flex;
+    gap: 1.25rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.lms-nav__brand {
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    color: var(--lms-evergreen);
+}
+
+.lms-nav__links {
+    display: flex;
+    gap: 1.1rem;
+    flex-wrap: wrap;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.lms-nav__links a {
+    color: var(--lms-evergreen);
+    text-decoration: none;
+    padding-bottom: 0.2rem;
+    border-bottom: 3px solid transparent;
+}
+
+.lms-nav__links a:hover {
+    border-bottom-color: var(--lms-line);
+}
+
+/* The page you are on: a citron underline (selected marker). */
+.lms-nav__links a[aria-current="page"] {
+    font-weight: 600;
+    border-bottom-color: var(--lms-citron);
+}
+
+/* Name and role, shown as a pill like the wireframe's "STUDENT" badge. */
+.lms-nav__user {
+    margin-left: auto;
+    padding: 0.2rem 0.75rem;
+    border: 1px solid var(--lms-evergreen);
+    border-radius: 999px;
+    font-size: 0.85rem;
+}
+
+.lms-main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem clamp(1rem, 4vw, 2rem);
+}
+
+/* ---- Login / register (AuthLayout) ---- */
+.auth-layout {
+    max-width: 440px;
+    margin: 4rem auto;
+    padding: 2rem 2.25rem;
+    background: var(--lms-card);
+    border: 1px solid var(--lms-line);
+    border-top: 6px solid var(--lms-teal);
+    border-radius: var(--lms-radius);
+}
+
+.auth-layout h1 {
+    margin-top: 0;
+}
+
+.auth-layout form {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.form-field {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.form-field label {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.form-field__error {
+    margin: 0;
+    color: var(--lms-clay);
+    font-size: 0.85rem;
+}
+
+.auth-layout__footer {
+    margin-top: 1.25rem;
+    color: var(--lms-muted);
+}
+
+/* ---- Simple message pages (Forbidden, Not found) ---- */
+.lms-message-page {
+    max-width: 640px;
+    margin: 4rem auto;
+    padding: 2rem;
+    background: var(--lms-card);
+    border: 1px dashed var(--lms-line);
+    border-radius: var(--lms-radius);
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
