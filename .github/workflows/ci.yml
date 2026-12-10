@@ -62,7 +62,7 @@ jobs:
       # Coverage is measured and reported, but the 96% gate only warns for now
       # (most modules have no tests yet). Remove -Djacoco.haltOnFailure=false to enforce it.
       - name: Build and test
-        run: ./mvnw -B -ntp clean verify -Djacoco.haltOnFailure=false
+        run: mvn -B -ntp clean verify -Djacoco.haltOnFailure=false
 
       - name: Upload test and coverage reports
         if: always()
