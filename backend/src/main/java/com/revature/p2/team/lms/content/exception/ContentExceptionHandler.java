@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = com.revature.p2.team.lms.content.controller.ContentController.class)
+@RestControllerAdvice(assignableTypes = com.revature.p3.lms.contentservice.api.ContentController.class)
 public class ContentExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)

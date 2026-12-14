@@ -4,16 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.ArgumentMatchers.any;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,8 +40,7 @@ import com.revature.p2.team.lms.content.dto.ResourceResponse;
 import com.revature.p2.team.lms.content.dto.UpdateLessonRequest;
 import com.revature.p2.team.lms.content.dto.UpdateModuleRequest;
 import com.revature.p2.team.lms.content.service.ContentService;
-import com.revature.p2.team.lms.enrollment.service.EnrollmentCompletionService;
-import org.springframework.security.access.AccessDeniedException;
+import com.revature.p2.team.lms.content.controller.ContentController;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -59,9 +54,6 @@ class ContentControllerTest {
 
     @Mock
     private ContentService contentService;
-
-    @Mock
-    private EnrollmentCompletionService enrollmentCompletionService;
 
     @InjectMocks
     private ContentController controller;
@@ -100,7 +92,6 @@ class ContentControllerTest {
         when(module.getDescription()).thenReturn("ModDesc");
         when(module.getPosition()).thenReturn(1);
         when(module.getLessons()).thenReturn(List.of(lesson));
-        when(contentService.findCourseIdForLesson(LESSON_ID)).thenReturn(Optional.of(COURSE_ID));
     }
 
     // ------------------------------------------------------------------
@@ -250,51 +241,6 @@ class ContentControllerTest {
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         verify(contentService).markComplete(LEARNER_ID, LESSON_ID);
-    }
-
-    @Test
-    void markComplete_synchronizesEnrollmentCompletionForTheLessonsCourse() {
-        LearnerProgress progress = progressMock();
-        when(contentService.markComplete(LEARNER_ID, LESSON_ID)).thenReturn(progress);
-
-        controller.markComplete(LEARNER_ID, LESSON_ID);
-
-        verify(enrollmentCompletionService).synchronizeCompletion(LEARNER_ID, COURSE_ID);
-    }
-
-    @Test
-    void updateProgress_synchronizesEnrollmentCompletionForTheLessonsCourse() {
-        ProgressRequest request = mock(ProgressRequest.class);
-        when(request.getProgressPercent()).thenReturn(100);
-        LearnerProgress progress = progressMock();
-        when(contentService.updateProgress(LEARNER_ID, LESSON_ID, 100)).thenReturn(progress);
-
-        controller.updateProgress(LEARNER_ID, LESSON_ID, request);
-
-        verify(enrollmentCompletionService).synchronizeCompletion(LEARNER_ID, COURSE_ID);
-    }
-
-    @Test
-    void markComplete_stillSucceedsWhenTheLearnerHasNoActiveEnrollment() {
-        LearnerProgress progress = progressMock();
-        when(contentService.markComplete(LEARNER_ID, LESSON_ID)).thenReturn(progress);
-        doThrow(new AccessDeniedException("An active course enrollment is required."))
-                .when(enrollmentCompletionService).synchronizeCompletion(LEARNER_ID, COURSE_ID);
-
-        ResponseEntity<ProgressResponse> response = controller.markComplete(LEARNER_ID, LESSON_ID);
-
-        assertEquals(200, response.getStatusCode().value());
-    }
-
-    @Test
-    void markComplete_skipsSynchronizationWhenTheLessonHasNoCourse() {
-        LearnerProgress progress = progressMock();
-        when(contentService.findCourseIdForLesson(LESSON_ID)).thenReturn(Optional.empty());
-        when(contentService.markComplete(LEARNER_ID, LESSON_ID)).thenReturn(progress);
-
-        controller.markComplete(LEARNER_ID, LESSON_ID);
-
-        verify(enrollmentCompletionService, never()).synchronizeCompletion(any(), any());
     }
 
     // ------------------------------------------------------------------

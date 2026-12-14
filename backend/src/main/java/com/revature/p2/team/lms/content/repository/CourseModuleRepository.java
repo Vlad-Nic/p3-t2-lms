@@ -36,4 +36,3 @@ public interface CourseModuleRepository extends JpaRepository<CourseModule, Long
     	""")
     	Optional<CourseModule> findByIdWithLessons(@Param("moduleId") Long moduleId);
 }
-
