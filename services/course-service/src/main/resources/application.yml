@@ -1,0 +1,5 @@
+# Local defaults only. Real values will come from config-server (design §3.4).
+spring:
+  application:
+    name: course-service
+
