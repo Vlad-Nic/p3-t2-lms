@@ -25,16 +25,18 @@
 
     <!-- Step 6 started with only Spring core and the test tools.
          Step 7 adds the database: JDBC, Flyway (migrations), the MySQL driver and Testcontainers.
-         Web and JPA are added in the step that first needs them. -->
+         Step 8 swaps plain JDBC for Spring Data JPA (it still includes JDBC and JdbcTemplate).
+         Web is added in the step that first needs it. -->
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
-        <!-- Step 7: a connection pool + JdbcTemplate, so the app can talk to MySQL. -->
+        <!-- Step 8: Spring Data JPA (Hibernate) maps the tables to Java classes.
+             It also brings the connection pool and JdbcTemplate that Step 7 used. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jdbc</artifactId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
         <!-- Step 7: Flyway runs db/migration/V1__baseline.sql when the app starts. -->
         <dependency>
@@ -100,6 +102,12 @@
                         <phase>verify</phase>
                         <goals><goal>check</goal></goals>
                         <configuration>
+                            <!-- CourseServiceApplication only holds main(). Testing it would start a second
+                                 app with a database pool that never closes, so it is left out of the gate
+                                 (review fix). contextLoads() still proves the app starts. -->
+                            <excludes>
+                                <exclude>com/syskan/lms/course/CourseServiceApplication.class</exclude>
+                            </excludes>
                             <rules>
                                 <rule>
                                     <element>BUNDLE</element>

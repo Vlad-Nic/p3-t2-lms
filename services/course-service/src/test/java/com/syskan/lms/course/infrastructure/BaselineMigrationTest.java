@@ -29,10 +29,12 @@ class BaselineMigrationTest extends MySqlTestBase {
 
     @Test
     void flywayAppliedVersion1() {
-        String version = jdbc.queryForObject(
-                "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1",
-                String.class);
-        assertThat(version).isEqualTo("1");
+        // Checks that V1 ran successfully, not that V1 is the LATEST version,
+        // so this test keeps passing when V2, V3... are added (review fix).
+        Integer appliedV1 = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '1' AND success = 1",
+                Integer.class);
+        assertThat(appliedV1).isEqualTo(1);
     }
 
     @Test
