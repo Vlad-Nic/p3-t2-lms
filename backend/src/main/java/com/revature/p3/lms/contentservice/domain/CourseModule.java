@@ -1,6 +1,8 @@
 package com.revature.p3.lms.contentservice.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,13 +12,14 @@ import java.util.UUID;
 @Table(name = "course_module")
 public class CourseModule {
 
-    @Id
-    @Column(name = "id", nullable = false, updatable = false)
-    private UUID id;
+	@Id
+	@JdbcTypeCode(SqlTypes.CHAR)
+	@Column(name = "id", length = 36, nullable = false, updatable = false)
+	private UUID id;
 
-    // Reference to the course owned by M2
-    @Column(name = "course_id", nullable = false)
-    private UUID courseId;
+	@JdbcTypeCode(SqlTypes.CHAR)
+	@Column(name = "course_id", length = 36, nullable = false)
+	private UUID courseId;
 
     @Column(nullable = false, length = 150)
     private String title;
@@ -44,7 +47,8 @@ public class CourseModule {
     private Long version;
 
     // Audit information
-    @Column(name = "created_by")
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "created_by", length = 36)
     private UUID createdBy;
 
     @Column(name = "created_at", updatable = false)

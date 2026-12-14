@@ -24,7 +24,7 @@ CREATE TABLE course_ref (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
                            ON UPDATE CURRENT_TIMESTAMP(6),
-    created_by VARCHAR(100) NOT NULL DEFAULT 'system',
+    created_by CHAR(36) NOT NULL,
     version    BIGINT NOT NULL DEFAULT 0,
 
     CONSTRAINT pk_course_ref PRIMARY KEY (course_id),

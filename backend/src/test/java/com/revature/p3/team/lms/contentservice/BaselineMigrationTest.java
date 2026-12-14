@@ -3,10 +3,12 @@ package com.revature.p3.team.lms.contentservice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.revature.p3.lms.contentservice.ContentServiceApplication;
 import com.revature.p3.team.lms.contentservice.MySqlTestBase;
 
 import java.util.UUID;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-@SpringBootTest
+@SpringBootTest(classes = ContentServiceApplication.class)
 class BaselineMigrationTest extends MySqlTestBase {
 
     @Autowired
@@ -72,11 +74,15 @@ class BaselineMigrationTest extends MySqlTestBase {
                 moduleId
         )).isZero();
 
-        assertThat(jdbc.queryForObject(
-                "SELECT created_by FROM course_module WHERE id = ?",
-                String.class,
-                moduleId
-        )).isEqualTo("system");
+        UUID expectedCreatedBy = UUID.fromString(
+        	    "00000000-0000-0000-0000-000000000001"
+        	);
+
+        	assertThat(jdbc.queryForObject(
+        	    "SELECT created_by FROM course_module WHERE id = ?",
+        	    String.class,
+        	    moduleId
+        	)).isEqualTo(expectedCreatedBy.toString());
 
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM course_module "
@@ -221,17 +227,19 @@ class BaselineMigrationTest extends MySqlTestBase {
     }
 
     private String insertModule(String courseId, int position) {
-
         String id = UUID.randomUUID().toString();
 
+        String createdBy = "00000000-0000-0000-0000-000000000001";
+
         jdbc.update(
-                "INSERT INTO course_module "
-                + "(id, course_id, title, position) "
-                + "VALUES (?, ?, ?, ?)",
-                id,
-                courseId,
-                "Test Module",
-                position
+            "INSERT INTO course_module "
+            + "(id, course_id, title, position, created_by) "
+            + "VALUES (?, ?, ?, ?, ?)",
+            id,
+            courseId,
+            "Test Module",
+            position,
+            createdBy
         );
 
         return id;
