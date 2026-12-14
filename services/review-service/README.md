@@ -4,10 +4,10 @@ Owns course reviews, ratings and moderation for the LMS (module M5).
 
 ## Run locally
 
-Needs Java 25 and a PostgreSQL database named `review_db`.
+Needs Java 25 and a MySQL 8 database named `review_db`. IDs are UUIDs stored as `CHAR(36)`, and every table has `id`, `created_at`, `updated_at`, `created_by` and `version`.
 
 ```
-$env:DB_URL = "jdbc:postgresql://localhost:5432/review_db"
+$env:DB_URL = "jdbc:mysql://localhost:3306/review_db"
 $env:DB_USERNAME = "review"
 $env:DB_PASSWORD = "<password>"
 .\mvnw.cmd spring-boot:run
@@ -21,7 +21,7 @@ Runs on port 8085. Swagger UI: http://localhost:8085/swagger-ui.html
 .\mvnw.cmd clean verify
 ```
 
-Tests start a real PostgreSQL in Docker through Testcontainers, so Docker Desktop must be running.
+Tests start a real MySQL 8.4 in Docker through Testcontainers, so Docker Desktop must be running.
 
 ## Data owned
 
