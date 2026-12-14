@@ -1,5 +1,7 @@
 package com.revature.p3.lms.contentservice.api.dto;
 
+import java.util.UUID;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -11,7 +13,7 @@ public class CreateModuleRequest {
     private String description;
 
     @NotNull(message = "Creator ID is required")
-    private Long createdBy;
+    private UUID createdBy;
 
     public CreateModuleRequest() {
     }
@@ -32,11 +34,11 @@ public class CreateModuleRequest {
         this.description = description;
     }
 
-    public Long getCreatedBy() {
+    public UUID getCreatedBy() {
         return createdBy;
     }
 
-    public void setCreatedBy(Long createdBy) {
+    public void setCreatedBy(UUID createdBy) {
         this.createdBy = createdBy;
     }
 }

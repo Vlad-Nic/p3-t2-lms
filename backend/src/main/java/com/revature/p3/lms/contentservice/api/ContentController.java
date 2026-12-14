@@ -1,6 +1,6 @@
 package com.revature.p3.lms.contentservice.api;
 
-import com.revature.p2.team.lms.enrollment.service.EnrollmentCompletionService;
+import com.revature.p3.lms.contentservice.infrastructure.EnrollmentClient;
 import com.revature.p3.lms.contentservice.api.dto.CourseProgressResponse;
 import com.revature.p3.lms.contentservice.api.dto.CreateLessonRequest;
 import com.revature.p3.lms.contentservice.api.dto.CreateModuleRequest;
@@ -36,13 +36,16 @@ import java.util.stream.Collectors;
 public class ContentController {
 
     private final ContentService contentService;
-    private final EnrollmentCompletionService enrollmentCompletionService;
+    private final EnrollmentClient enrollmentClient;
 
     // Constructor injection
-    public ContentController(ContentService contentService, EnrollmentCompletionService enrollmentCompletionService) {
-        this.contentService = contentService;
-        this.enrollmentCompletionService = enrollmentCompletionService;
-    }
+    public ContentController(
+    	    ContentService contentService,
+    	    EnrollmentClient enrollmentClient
+    	) {
+    	    this.contentService = contentService;
+    	    this.enrollmentClient = enrollmentClient;
+    	}
 
     // --------------------------------------------------
     // 1. GET COURSE CONTENT
@@ -241,15 +244,14 @@ public class ContentController {
         );
     }
 
-    private void synchronizeEnrollmentCompletion(UUID learnerId, UUID lessonId) {
-        contentService.findCourseIdForLesson(lessonId).ifPresent(courseId -> {
-            try {
-                enrollmentCompletionService.synchronizeCompletion(learnerId, courseId);
-            } catch (AccessDeniedException notEnrolledLearner) {
-                return;
-            }
-        });
-    }
+    private void synchronizeEnrollmentCompletion(
+    	    UUID learnerId,
+    	    UUID lessonId
+    	) {
+    	    contentService.findCourseIdForLesson(lessonId).ifPresent(courseId -> {
+    	        enrollmentClient.synchronizeCompletion(learnerId, courseId);
+    	    });
+    	}
 
     private ProgressResponse convertToProgressResponse(LearnerProgress progress) {
 

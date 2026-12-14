@@ -4,20 +4,21 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
+import java.util.UUID;
 
 public class ReorderModulesRequest {
 
     @NotEmpty(message = "Module ordering cannot be empty")
-    private List<@NotNull(message = "Module IDs cannot be null") Long> orderedModuleIds;
+    private List<UUID> orderedModuleIds;
 
     public ReorderModulesRequest() {
     }
 
-    public List<Long> getOrderedModuleIds() {
+    public List<UUID> getOrderedModuleIds() {
         return orderedModuleIds;
     }
 
-    public void setOrderedModuleIds(List<Long> orderedModuleIds) {
+    public void setOrderedModuleIds(@NotEmpty(message = "Module ordering cannot be empty") List<UUID> orderedModuleIds) {
         this.orderedModuleIds = orderedModuleIds;
     }
 }

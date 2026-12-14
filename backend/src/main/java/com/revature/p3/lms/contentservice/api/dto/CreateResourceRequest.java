@@ -1,5 +1,7 @@
 package com.revature.p3.lms.contentservice.api.dto;
 
+import java.util.UUID;
+
 import com.revature.p3.lms.contentservice.domain.ResourceType;
 
 import jakarta.validation.constraints.NotBlank;
@@ -23,7 +25,7 @@ public class CreateResourceRequest {
     private String mimeType;
 
     @NotNull(message = "Creator ID is required")
-    private Long createdBy;
+    private UUID createdBy;
 
     public CreateResourceRequest() {
     }
@@ -76,11 +78,11 @@ public class CreateResourceRequest {
         this.mimeType = mimeType;
     }
 
-    public Long getCreatedBy() {
+    public UUID getCreatedBy() {
         return createdBy;
     }
 
-    public void setCreatedBy(Long createdBy) {
+    public void setCreatedBy(UUID createdBy) {
         this.createdBy = createdBy;
     }
 }
