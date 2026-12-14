@@ -23,16 +23,53 @@
         <jacoco.version>0.8.14</jacoco.version>
     </properties>
 
-    <!-- Step 6 starts small: only the Spring core and the test tools.
-         Web, JPA, Flyway, PostgreSQL and Testcontainers are added in the step that first needs them. -->
+    <!-- Step 6 started with only Spring core and the test tools.
+         Step 7 adds the database: JDBC, Flyway (migrations), the MySQL driver and Testcontainers.
+         Web and JPA are added in the step that first needs them. -->
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
+        <!-- Step 7: a connection pool + JdbcTemplate, so the app can talk to MySQL. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <!-- Step 7: Flyway runs db/migration/V1__baseline.sql when the app starts. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <!-- Step 7: the MySQL JDBC driver (team decision: MySQL, not PostgreSQL). -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Step 7: Testcontainers starts a real MySQL in Docker for the tests (no H2, design §7.1). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
