@@ -9,13 +9,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 // One row of the courses table.
-// This step only maps the columns. The lifecycle rules (publish, archive, owner checks)
-// are added test-first in the service step; until then the setters are plain.
+// Step 9: status and published_at have NO public setters. They only change through
+// publish() and archive(), which always check CourseStatus.canMoveTo(), so no code can skip
+// the lifecycle rule (review request). Owner checks come with the security step.
 @Entity
 @Table(name = "courses")
 public class Course extends BaseEntity {
@@ -93,8 +96,35 @@ public class Course extends BaseEntity {
         return status;
     }
 
-    public void setStatus(CourseStatus status) {
-        this.status = status;
+    // DRAFT -> PUBLISHED. "now" is passed in (from the service's Clock) so tests can choose the time.
+    public void publish(LocalDateTime now) {
+        requireMoveTo(CourseStatus.PUBLISHED);
+        // Same readiness rule as P2: a course needs a category and a trainer before it goes live.
+        // (P2 also needed an objective; objectives come in a later step.)
+        List<String> missing = new ArrayList<>();
+        if (category == null) {
+            missing.add("a category");
+        }
+        if (trainerId == null) {
+            missing.add("a trainer");
+        }
+        if (!missing.isEmpty()) {
+            throw new CourseNotReadyException(String.join(" and ", missing));
+        }
+        status = CourseStatus.PUBLISHED;
+        publishedAt = now;
+    }
+
+    // PUBLISHED -> ARCHIVED. published_at is kept, so we still know when it went live.
+    public void archive() {
+        requireMoveTo(CourseStatus.ARCHIVED);
+        status = CourseStatus.ARCHIVED;
+    }
+
+    private void requireMoveTo(CourseStatus next) {
+        if (!status.canMoveTo(next)) {
+            throw new InvalidStatusTransitionException(status, next);
+        }
     }
 
     public CourseLevel getLevel() {
@@ -107,9 +137,5 @@ public class Course extends BaseEntity {
 
     public LocalDateTime getPublishedAt() {
         return publishedAt;
-    }
-
-    public void setPublishedAt(LocalDateTime publishedAt) {
-        this.publishedAt = publishedAt;
     }
 }

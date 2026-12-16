@@ -63,8 +63,8 @@ class CourseRepositoryTest extends MySqlTestBase {
         course.setCategory(cloud);
         course.setTrainerId(trainerId);
         course.setLevel(CourseLevel.BEGINNER);
-        course.setStatus(CourseStatus.PUBLISHED);
-        course.setPublishedAt(publishedAt);
+        // Step 9: status can only change through publish()/archive(), which check the rules.
+        course.publish(publishedAt);
         UUID id = courses.saveAndFlush(course).getId();
         clearCache();
 
@@ -176,7 +176,9 @@ class CourseRepositoryTest extends MySqlTestBase {
     private static Course published(Category category, String title) {
         Course course = new Course(title, "Text");
         course.setCategory(category);
-        course.setStatus(CourseStatus.PUBLISHED);
+        // publish() needs a category AND a trainer (COURSE_NOT_READY otherwise).
+        course.setTrainerId(UUID.randomUUID());
+        course.publish(LocalDateTime.of(2026, 12, 1, 9, 0));
         return course;
     }
 }
