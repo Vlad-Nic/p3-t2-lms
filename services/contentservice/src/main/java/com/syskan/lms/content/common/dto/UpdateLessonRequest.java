@@ -1,0 +1,40 @@
+package com.syskan.lms.content.common.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+public class UpdateLessonRequest {
+
+    @NotBlank(message = "Lesson title is required")
+    private String title;
+
+    private String description;
+
+    private boolean required;
+
+    public UpdateLessonRequest() {
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public boolean isRequired() {
+        return required;
+    }
+
+    public void setRequired(boolean required) {
+        this.required = required;
+    }
+}
