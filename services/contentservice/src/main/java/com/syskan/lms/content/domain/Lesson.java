@@ -63,7 +63,7 @@ public class Lesson {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    protected Lesson() {
+    public Lesson() {
     }
 
     public Lesson(
@@ -83,7 +83,7 @@ public class Lesson {
     }
 
     @PrePersist
-    protected void onCreate() {
+	public void onCreate() {
         if (this.id == null) {
             this.id = UUID.randomUUID();
         }
@@ -93,7 +93,7 @@ public class Lesson {
     }
 
     @PreUpdate
-    protected void onUpdate() {
+	public void onUpdate() {
         updatedAt = Instant.now();
     }
 

@@ -57,7 +57,7 @@ public class CourseModule {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    protected CourseModule() {
+    public CourseModule() {
     }
 
     public CourseModule(
@@ -75,7 +75,7 @@ public class CourseModule {
     }
 
     @PrePersist
-    protected void onCreate() {
+	public void onCreate() {
         if (this.id == null) {
             this.id = UUID.randomUUID();
         }
@@ -85,7 +85,7 @@ public class CourseModule {
     }
 
     @PreUpdate
-    protected void onUpdate() {
+	public void onUpdate() {
         updatedAt = Instant.now();
     }
 
