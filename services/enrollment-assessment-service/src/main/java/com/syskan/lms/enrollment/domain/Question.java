@@ -73,6 +73,19 @@ public class Question extends BaseEntity {
         this.points = points;
     }
 
+    // The application service checks the parent assessment and validates the complete payload.
+    public void edit(int position, String prompt, QuestionType type, String options,
+                     String correctAnswers, int points) {
+        this.position = position;
+        this.prompt = prompt;
+        this.type = type;
+        this.options = options;
+        this.correctAnswers = correctAnswers;
+        this.points = points;
+    }
+
+    public void deactivate() { active = false; }
+
     public UUID getAssessmentId() { return assessmentId; }
     public int getPosition() { return position; }
     public String getPrompt() { return prompt; }
