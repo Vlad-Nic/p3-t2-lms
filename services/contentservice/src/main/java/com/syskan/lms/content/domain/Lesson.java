@@ -34,9 +34,8 @@ public class Lesson {
     @Column(nullable = false)
     private boolean required = true;
 
-    // Full lesson content/body
-    @Lob
-    @Column(name = "body_text")
+ // Full lesson content/body
+    @Column(name = "body_text", columnDefinition = "TEXT")
     private String bodyText;
 
     // One lesson can contain multiple resources

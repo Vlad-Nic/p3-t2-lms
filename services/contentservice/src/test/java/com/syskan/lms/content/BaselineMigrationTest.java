@@ -215,14 +215,18 @@ class BaselineMigrationTest extends MySqlTestBase {
 
         String id = UUID.randomUUID().toString();
 
+        String createdBy = UUID.randomUUID().toString();
+
         jdbc.update(
                 "INSERT INTO course_ref "
-                + "(course_id, status, synced_at) "
-                + "VALUES (?, 'PUBLISHED', CURRENT_TIMESTAMP(6))",
-                id
+                + "(course_id, status, synced_at, created_by) "
+                + "VALUES (?, 'PUBLISHED', CURRENT_TIMESTAMP(6), ?)",
+                id,
+                createdBy
         );
 
         return id;
+
     }
 
     private String insertModule(String courseId, int position) {
