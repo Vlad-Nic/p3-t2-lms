@@ -17,9 +17,9 @@ spring:
      auto-create: true
 
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: "jdbc:mysql://localhost:3306/lms"
+    username: root
+    password: Meganium!2003
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
