@@ -33,3 +33,12 @@ management:
     health:
       probes:
         enabled: true
+
+# Provisional local URLs; align these with the identity and course service owners.
+lms:
+  security:
+    issuer: ${JWT_ISSUER_URI:http://localhost:8081}
+    jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+  clients:
+    course-base-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+    course-detail-path: /api/v1/courses/{id}
