@@ -1,0 +1,40 @@
+# Observability (P3-OBS-002)
+
+Prometheus scrapes `/actuator/prometheus` on every service every 15 seconds. Grafana loads the Prometheus data source and the **LMS Service Health** dashboard from files in this folder, so nothing is clicked together by hand.
+
+## Run locally
+
+1. Start the services you want to watch (`.\mvnw.cmd spring-boot:run` in each service folder).
+2. From the repo root:
+
+   ```powershell
+   docker compose -f infra/compose/compose.observability.yml up -d
+   ```
+
+3. Open Prometheus at http://localhost:9090/targets. Running services show **UP**; the rest show **DOWN** until they start.
+4. Open Grafana at http://localhost:3000, then **Dashboards > LMS > LMS Service Health**. Anyone can view; sign in as `admin` (password from `GRAFANA_ADMIN_PASSWORD`, default `admin` locally) to edit.
+
+Stop with `docker compose -f infra/compose/compose.observability.yml down` (add `-v` to wipe stored metrics).
+
+## Ports scraped
+
+| Service | Port |
+|---|---|
+| identity-service | 8081 |
+| course-service | 8082 |
+| content-service | 8083 |
+| enrollment-assessment-service | 8084 |
+| review-service | 8085 |
+| notification-reporting-service | 8086 |
+
+Prometheus reaches services on your machine through `host.docker.internal`. When the services move into the full compose stack, change the targets to their container names (for example `review-service:8085`).
+
+## Dashboard panels
+
+Up/down per service, requests per second, 5xx error rate, p95 latency, 4xx rate, JVM heap, and active/pending DB connections. Actuator calls are left out of the request panels so Prometheus' own scrapes don't count as traffic.
+
+p95 latency needs `management.metrics.distribution.percentiles-histogram.http.server.requests: true` in the service's `application.yml`. review-service and notification-reporting-service have it; other services should add it.
+
+## Changing the dashboard
+
+Edit `grafana/dashboards/service-health.json` and restart Grafana. Edits made in the Grafana UI are not saved, so export the JSON and commit it instead.
