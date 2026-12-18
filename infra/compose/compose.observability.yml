@@ -15,10 +15,25 @@ services:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
+  tempo:
+    image: grafana/tempo:2.8.2
+    user: "0"
+    command:
+      - -config.file=/etc/tempo/tempo.yml
+    ports:
+      - "127.0.0.1:3200:3200"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ../observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:12.1.0
     depends_on:
       - prometheus
+      - tempo
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
@@ -36,3 +51,4 @@ services:
 volumes:
   prometheus-data:
   grafana-data:
+  tempo-data:

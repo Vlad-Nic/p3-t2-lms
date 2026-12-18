@@ -1,4 +1,4 @@
-# Observability (P3-OBS-002)
+# Observability (P3-OBS-002, P3-OBS-003)
 
 Prometheus scrapes `/actuator/prometheus` on every service every 15 seconds. Grafana loads the Prometheus data source and the **LMS Service Health** dashboard from files in this folder, so nothing is clicked together by hand.
 
@@ -34,6 +34,14 @@ Prometheus reaches services on your machine through `host.docker.internal`. When
 Up/down per service, requests per second, 5xx error rate, p95 latency, 4xx rate, JVM heap, and active/pending DB connections. Actuator calls are left out of the request panels so Prometheus' own scrapes don't count as traffic.
 
 p95 latency needs `management.metrics.distribution.percentiles-histogram.http.server.requests: true` in the service's `application.yml`. review-service and notification-reporting-service have it; other services should add it.
+
+## Tracing (P3-OBS-003)
+
+Services send traces over OTLP to Tempo at `http://localhost:4318/v1/traces` (override with `OTLP_TRACING_ENDPOINT`). Every request is sampled locally; set `TRACING_SAMPLING_PROBABILITY` lower in shared environments.
+
+With tracing on, every JSON log line inside a request carries `traceId` and `spanId`, and error responses put the same `traceId` in `ApiError.traceId`. To follow a request, copy the `traceId` from a log line or an error body, then in Grafana open **Explore**, pick **Tempo**, and paste it into the TraceQL box. The trace shows the HTTP call with its timing, status and route.
+
+A service needs `spring-boot-starter-opentelemetry` and the `management.tracing` / `management.opentelemetry` block from review-service's `application.yml`.
 
 ## Changing the dashboard
 
