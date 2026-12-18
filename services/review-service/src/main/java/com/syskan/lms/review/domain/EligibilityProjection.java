@@ -3,13 +3,13 @@ package com.syskan.lms.review.domain;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "eligibility_projection")
@@ -33,11 +33,9 @@ public class EligibilityProjection {
     @Column(name = "completed_at", nullable = false)
     private Instant completedAt;
 
-    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -49,6 +47,16 @@ public class EligibilityProjection {
     private Long version;
 
     protected EligibilityProjection() {
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = now();
+        updatedAt = createdAt;
+    }
+
+    static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public EligibilityProjection(UUID enrollmentId, UUID learnerId, UUID courseId, Instant completedAt) {

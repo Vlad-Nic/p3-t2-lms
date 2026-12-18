@@ -4,7 +4,7 @@ Owns course reviews, ratings and moderation for the LMS (module M5).
 
 ## Run locally
 
-Needs Java 25 and a MySQL 8 database named `review_db`. IDs are UUIDs stored as `CHAR(36)`, and every table has `id`, `created_at`, `updated_at`, `created_by` and `version`.
+Needs Java 25, a MySQL 8 database named `review_db` and its own database user (ADR 0001: no `root` default). IDs are UUIDs stored as `CHAR(36)`, and every table has `id`, `created_at`, `updated_at`, `created_by` and `version`.
 
 ```
 $env:DB_URL = "jdbc:mysql://localhost:3306/review_db"
