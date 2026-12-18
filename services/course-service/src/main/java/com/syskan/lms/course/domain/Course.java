@@ -18,7 +18,7 @@ import org.hibernate.type.SqlTypes;
 // One row of the courses table.
 // Step 9: status and published_at have NO public setters. They only change through
 // publish() and archive(), which always check CourseStatus.canMoveTo(), so no code can skip
-// the lifecycle rule (review request). Owner checks come with the security step.
+// the lifecycle rule (review request).
 @Entity
 @Table(name = "courses")
 public class Course extends BaseEntity {
@@ -70,6 +70,16 @@ public class Course extends BaseEntity {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public void edit(String title, String description, Category category, CourseLevel level) {
+        if (status == CourseStatus.PUBLISHED && category == null) {
+            throw new CourseNotReadyException("a category");
+        }
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.level = level;
     }
 
     public String getDescription() {

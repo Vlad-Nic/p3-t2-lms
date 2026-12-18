@@ -10,6 +10,11 @@ import org.junit.jupiter.api.Test;
 // Plain unit tests (no Spring, no database): the lifecycle rules live in the Course class itself,
 // so no caller can skip them (review request: publish()/archive() instead of a public setStatus()).
 class CourseTest {
+    @Test
+    void lifecycleCannotBeBypassedWithPublicSetters() {
+        assertThat(Course.class.getMethods()).extracting(java.lang.reflect.Method::getName)
+                .doesNotContain("setStatus", "setPublishedAt");
+    }
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 14, 10, 0);
 

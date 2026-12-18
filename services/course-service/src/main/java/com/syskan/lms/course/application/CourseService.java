@@ -4,6 +4,10 @@ import com.syskan.lms.course.domain.Category;
 import com.syskan.lms.course.domain.Course;
 import com.syskan.lms.course.infrastructure.CategoryRepository;
 import com.syskan.lms.course.infrastructure.CourseRepository;
+import com.syskan.lms.course.domain.CourseStatus;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -15,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 //   1. runs in ONE database transaction (@Transactional),
 //   2. lets the Course entity apply the rules (publish/archive),
 //   3. returns a CourseResponse built inside that transaction, never the entity itself.
-// Owner checks (NOT_COURSE_OWNER) come with the security step; REST endpoints come next.
+// Check ownership in the same transaction as each edit or lifecycle change.
 @Service
 @Transactional
 public class CourseService {
@@ -31,12 +35,12 @@ public class CourseService {
         this.clock = clock;
     }
 
-    public CourseResponse createCourse(CreateCourseRequest request) {
+    public CourseResponse createCourse(CourseActor actor, CreateCourseRequest request) {
         Course course = new Course(request.title(), request.description());
         if (request.categoryId() != null) {
             course.setCategory(findCategory(request.categoryId()));
         }
-        course.setTrainerId(request.trainerId());
+        course.setTrainerId(actor.trainerForDraft(request.trainerId()));
         course.setLevel(request.level());
         // saveAndFlush sends the INSERT now, so the returned version is the saved one (0).
         return CourseResponse.from(courses.saveAndFlush(course));
@@ -48,17 +52,44 @@ public class CourseService {
         return CourseResponse.from(findCourse(courseId));
     }
 
-    public CourseResponse publishCourse(UUID courseId) {
-        Course course = findCourse(courseId);
+    public CourseResponse publishCourse(CourseActor actor, UUID courseId) {
+        Course course = ownedCourse(actor, courseId);
         course.publish(now());
         // Flush so the UPDATE runs (and version goes up) before we build the response.
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
-    public CourseResponse archiveCourse(UUID courseId) {
-        Course course = findCourse(courseId);
+    public CourseResponse archiveCourse(CourseActor actor, UUID courseId) {
+        Course course = ownedCourse(actor, courseId);
         course.archive();
         return CourseResponse.from(courses.saveAndFlush(course));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CourseResponse> search(String query, UUID categoryId, Pageable page) {
+        String title = query.strip();
+        Page<Course> matches = categoryId == null
+                ? courses.findByStatusAndTitleContainingIgnoreCase(CourseStatus.PUBLISHED, title, page)
+                : courses.findByStatusAndCategory_IdAndTitleContainingIgnoreCase(
+                CourseStatus.PUBLISHED, categoryId, title, page);
+        return matches.map(CourseResponse::from);
+    }
+
+    public CourseResponse updateCourse(CourseActor actor, UUID id, UpdateCourseRequest request) {
+        Course course = ownedCourse(actor, id);
+        // Detect an already stale form. JPA also checks for concurrent writes at flush time.
+        if (!course.getVersion().equals(request.version())) {
+            throw new OptimisticLockingFailureException("Stale course version");
+        }
+        Category category = request.categoryId() == null ? null : findCategory(request.categoryId());
+        course.edit(request.title(), request.description(), category, request.level());
+        return CourseResponse.from(courses.saveAndFlush(course));
+    }
+
+    private Course ownedCourse(CourseActor actor, UUID id) {
+        Course course = findCourse(id);
+        actor.requireOwner(course.getTrainerId());
+        return course;
     }
 
     private Course findCourse(UUID courseId) {
