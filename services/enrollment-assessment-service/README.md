@@ -20,7 +20,7 @@ excluded from the gate, matching course-service. The report is under
 `target/site/jacoco/index.html`.
 
 To run the service outside tests, provision a separate MySQL 8.4 database
-named `enrollment_db` and a dedicated user, then set DB_URL, DB_USERNAME and
+named `enrollment_assessment_db` and a dedicated user, then set DB_URL, DB_USERNAME and
 DB_PASSWORD locally (do not commit credentials). The default port is 8084
 unless PORT is set. Health and readiness are at /actuator/health and
 /actuator/health/readiness. Never expose this skeleton to public traffic:

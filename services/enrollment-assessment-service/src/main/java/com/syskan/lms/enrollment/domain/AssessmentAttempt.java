@@ -40,30 +40,74 @@ public class AssessmentAttempt extends BaseEntity {
     @Column(name = "submitted_at", nullable = false, updatable = false)
     private Instant submittedAt;
 
-    protected AssessmentAttempt() {}
+    protected AssessmentAttempt() {
+    }
 
-    public AssessmentAttempt(UUID assessmentId, UUID enrollmentId, UUID learnerId,
-                             int score, int maxScore, boolean passed, String answers, Instant submittedAt) {
+    public AssessmentAttempt(
+            UUID assessmentId,
+            UUID enrollmentId,
+            UUID learnerId,
+            int score,
+            int maxScore,
+            int passMark,
+            String answers,
+            Instant submittedAt) {
+
         super(learnerId);
+
         if (maxScore <= 0 || score < 0 || score > maxScore) {
             throw new IllegalArgumentException("Invalid assessment score");
         }
+
+        if (passMark < 0 || passMark > 100) {
+            throw new IllegalArgumentException("Pass mark must be between 0 and 100");
+        }
+
         this.assessmentId = Objects.requireNonNull(assessmentId, "assessmentId is required");
         this.enrollmentId = Objects.requireNonNull(enrollmentId, "enrollmentId is required");
+
         this.learnerId = learnerId;
         this.score = score;
         this.maxScore = maxScore;
-        this.passed = passed;
+
+        // Calculate pass/fail without floating-point rounding
+        // or integer overflow.
+        this.passed = (long) score * 100 >= (long) maxScore * passMark;
+
         this.answers = Objects.requireNonNull(answers, "answers are required");
+
         this.submittedAt = micros(submittedAt);
     }
 
-    public UUID getAssessmentId() { return assessmentId; }
-    public UUID getEnrollmentId() { return enrollmentId; }
-    public UUID getLearnerId() { return learnerId; }
-    public int getScore() { return score; }
-    public int getMaxScore() { return maxScore; }
-    public boolean isPassed() { return passed; }
-    public String getAnswers() { return answers; }
-    public Instant getSubmittedAt() { return submittedAt; }
+    public UUID getAssessmentId() {
+        return assessmentId;
+    }
+
+    public UUID getEnrollmentId() {
+        return enrollmentId;
+    }
+
+    public UUID getLearnerId() {
+        return learnerId;
+    }
+
+    public int getScore() {
+        return score;
+    }
+
+    public int getMaxScore() {
+        return maxScore;
+    }
+
+    public boolean isPassed() {
+        return passed;
+    }
+
+    public String getAnswers() {
+        return answers;
+    }
+
+    public Instant getSubmittedAt() {
+        return submittedAt;
+    }
 }
