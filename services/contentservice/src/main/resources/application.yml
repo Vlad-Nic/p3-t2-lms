@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: lms
+  kafka:
+   bootstrap-servers: localhost:9092
+   producer:
+     key-serializer: org.apache.kafka.common.serialization.StringSerializer
+     value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+   consumer:
+     group-id: content-service
+     auto-offset-reset: earliest
+     key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+     value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+   properties:
+     spring.json.trusted.packages: "com.syskan.lms.content.domain.event"
+   admin:
+     auto-create: true
+
+  datasource:
+    url: "jdbc:mysql://localhost:3306/lms"
+    username: root
+    password: Meganium!2003
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        type:
+          preferred_uuid_jdbc_type: CHAR
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  sql:
+    init:
+      mode: never
+
+server:
+  port: ${PORT:8080}
+
+lms:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      expiry: 1h
+
+app:
+ kafka:
+   topics:
+     module-created: content.module.created
+     lesson-added: content.lesson.added
+     progress-updated: content.progress.updated
+     lesson-completed: content.lesson.completed
+     course-completed: content.course.completed

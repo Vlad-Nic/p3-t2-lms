@@ -276,4 +276,3 @@ public class ContentController {
         return ResponseEntity.noContent().build();
     }
 }
-
