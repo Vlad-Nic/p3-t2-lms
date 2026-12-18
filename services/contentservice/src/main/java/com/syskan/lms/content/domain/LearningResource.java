@@ -55,7 +55,7 @@ public class LearningResource {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    protected LearningResource() {
+    public LearningResource() {
     }
 
     public LearningResource(
@@ -81,7 +81,7 @@ public class LearningResource {
     }
 
     @PrePersist
-    protected void onCreate() {
+	public void onCreate() {
         if (this.id == null) {
             this.id = UUID.randomUUID();
         }
@@ -91,7 +91,7 @@ public class LearningResource {
     }
 
     @PreUpdate
-    protected void onUpdate() {
+	public void onUpdate() {
         updatedAt = Instant.now();
     }
 

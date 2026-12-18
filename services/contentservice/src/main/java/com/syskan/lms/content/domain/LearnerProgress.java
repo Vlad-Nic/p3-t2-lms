@@ -57,7 +57,7 @@ public class LearnerProgress {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected LearnerProgress() {
+    public LearnerProgress() {
     }
 
     public LearnerProgress(
@@ -71,7 +71,7 @@ public class LearnerProgress {
     }
 
     @PrePersist
-    protected void onCreate() {
+	public void onCreate() {
 
         if (this.id == null) {
             this.id = UUID.randomUUID();
@@ -88,7 +88,7 @@ public class LearnerProgress {
     }
 
     @PreUpdate
-    protected void onUpdate() {
+	public void onUpdate() {
         updatedAt = Instant.now();
     }
 
