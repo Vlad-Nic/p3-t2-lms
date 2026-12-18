@@ -16,6 +16,8 @@ spring:
       hibernate:
         type:
           preferred_uuid_jdbc_type: CHAR
+        jdbc:
+          time_zone: UTC
 
   flyway:
     enabled: true

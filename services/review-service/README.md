@@ -23,6 +23,24 @@ Runs on port 8085. Swagger UI: http://localhost:8085/swagger-ui.html
 
 Tests start a real MySQL 8.4 in Docker through Testcontainers, so Docker Desktop must be running.
 
+## API
+
+All paths go through the gateway under `/api/v1`. Swagger UI lists every endpoint.
+
+| Method and path | Who | Result |
+|---|---|---|
+| `POST /api/v1/enrollments/{enrollmentId}/reviews` | Learner who owns the enrollment | 201 with the review. 403 if not eligible or not the owner, 409 if the enrollment already has a review |
+| `GET /api/v1/enrollments/{enrollmentId}/review` | Learner who owns the enrollment | The learner's own review, VISIBLE or HIDDEN. 404 if none, 403 for another learner |
+| `GET /api/v1/courses/{courseId}/reviews` | Any authenticated user | VISIBLE reviews, paged with `page`, `size` and `sort` (default 20, newest first) |
+| `GET /api/v1/courses/{courseId}/rating` | Any authenticated user | Average rating and count of VISIBLE reviews. An unknown course returns 0 |
+| `PATCH /api/v1/admin/reviews/{reviewId}/moderation` | ADMIN | Sets VISIBLE or HIDDEN and records who moderated it. 404 if the review does not exist |
+
+`GET /enrollments/{enrollmentId}/review` is an addition to the design doc's API table (section 4.8). It lets the frontend show a learner their own review, including one an admin has hidden.
+
+Errors use the design doc's error body: `timestamp`, `status`, `code`, `message`, `path`, `traceId`, `fieldErrors`.
+
+Until identity-service publishes its JWKS, the caller comes from the gateway's `X-User-Id` and `X-User-Roles` headers. JWT validation and `@PreAuthorize` replace that afterwards (design doc section 3.4).
+
 ## Data owned
 
 | Table | Purpose |
