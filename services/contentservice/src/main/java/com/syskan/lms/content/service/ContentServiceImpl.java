@@ -18,6 +18,11 @@ import com.syskan.lms.content.infrastructure.CourseModuleRepository;
 import com.syskan.lms.content.infrastructure.LearnerProgressRepository;
 import com.syskan.lms.content.infrastructure.LearningResourceRepository;
 import com.syskan.lms.content.infrastructure.LessonRepository;
+import com.syskan.lms.content.domain.event.CourseCompletedEvent;
+import com.syskan.lms.content.domain.event.LessonAddedEvent;
+import com.syskan.lms.content.domain.event.ModuleCreatedEvent;
+import com.syskan.lms.content.domain.event.ProgressUpdatedEvent;
+import com.syskan.lms.content.infrastructure.ContentEventPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,19 +45,22 @@ public class ContentServiceImpl implements ContentService {
     private final LessonRepository lessonRepository;
     private final LearnerProgressRepository learnerProgressRepository;
     private final LearningResourceRepository learningResourceRepository;
+    private final ContentEventPublisher contentEventPublisher;
 
     // Constructor injection for repository dependencies
     public ContentServiceImpl(
-        CourseModuleRepository courseModuleRepository,
-        LessonRepository lessonRepository,
-        LearnerProgressRepository learnerProgressRepository,
-        LearningResourceRepository learningResourceRepository
-    ) {
-        this.courseModuleRepository = courseModuleRepository;
-        this.lessonRepository = lessonRepository;
-        this.learnerProgressRepository = learnerProgressRepository;
-        this.learningResourceRepository = learningResourceRepository;
-    }
+    	    CourseModuleRepository courseModuleRepository,
+    	    LessonRepository lessonRepository,
+    	    LearnerProgressRepository learnerProgressRepository,
+    	    LearningResourceRepository learningResourceRepository,
+    	    ContentEventPublisher contentEventPublisher
+    	) {
+    	    this.courseModuleRepository = courseModuleRepository;
+    	    this.lessonRepository = lessonRepository;
+    	    this.learnerProgressRepository = learnerProgressRepository;
+    	    this.learningResourceRepository = learningResourceRepository;
+    	    this.contentEventPublisher = contentEventPublisher;
+    	}
 
     // --------------------------------------------------
     // 1. CREATE MODULE
@@ -70,7 +78,20 @@ public class ContentServiceImpl implements ContentService {
         CourseModule module = new CourseModule(courseId, title, description, position, createdBy);
 
         // Save and return the module
-        return courseModuleRepository.save(module);
+        CourseModule saved = courseModuleRepository.save(module);
+
+        contentEventPublisher.publishModuleCreated(
+            new ModuleCreatedEvent(
+                saved.getId(),
+                saved.getCourseId(),
+                saved.getTitle(),
+                saved.getPosition(),
+                createdBy,
+                Instant.now()
+            )
+        );
+
+        return saved;
     }
 
     // --------------------------------------------------
@@ -140,7 +161,21 @@ public class ContentServiceImpl implements ContentService {
         Lesson lesson = new Lesson(module, title, description, position, required, createdBy);
 
         // Save and return the lesson
-        return lessonRepository.save(lesson);
+        Lesson saved = lessonRepository.save(lesson);
+
+        contentEventPublisher.publishLessonAdded(
+            new LessonAddedEvent(
+                saved.getId(),
+                module.getId(),
+                saved.getTitle(),
+                saved.getPosition(),
+                saved.isRequired(),
+                createdBy,
+                Instant.now()
+            )
+        );
+
+        return saved;
     }
 
     // --------------------------------------------------
@@ -199,7 +234,32 @@ public class ContentServiceImpl implements ContentService {
             progress.setCompletedAt(null);
         }
 
-        return learnerProgressRepository.save(progress);
+        LearnerProgress saved = learnerProgressRepository.save(progress);
+
+        UUID courseId = lesson.getModule().getCourseId();
+
+        ProgressUpdatedEvent event = new ProgressUpdatedEvent(
+            learnerId,
+            lessonId,
+            courseId,
+            saved.getProgressPercent(),
+            saved.getStatus().name(),
+            Instant.now()
+        );
+
+        contentEventPublisher.publishProgressUpdated(event);
+
+        if (saved.getStatus() == ProgressStatus.COMPLETED) {
+            contentEventPublisher.publishLessonCompleted(event);
+
+            if (isCourseComplete(learnerId, courseId)) {
+                contentEventPublisher.publishCourseCompleted(
+                    new CourseCompletedEvent(learnerId, courseId, Instant.now())
+                );
+            }
+        }
+
+        return saved;
     }
 
     // --------------------------------------------------
@@ -229,7 +289,29 @@ public class ContentServiceImpl implements ContentService {
             progress.setCompletedAt(now);
         }
 
-        return learnerProgressRepository.save(progress);
+        LearnerProgress saved = learnerProgressRepository.save(progress);
+
+        UUID courseId = lesson.getModule().getCourseId();
+
+        ProgressUpdatedEvent event = new ProgressUpdatedEvent(
+            learnerId,
+            lessonId,
+            courseId,
+            saved.getProgressPercent(),
+            saved.getStatus().name(),
+            Instant.now()
+        );
+
+        contentEventPublisher.publishProgressUpdated(event);
+        contentEventPublisher.publishLessonCompleted(event);
+
+        if (isCourseComplete(learnerId, courseId)) {
+            contentEventPublisher.publishCourseCompleted(
+                new CourseCompletedEvent(learnerId, courseId, Instant.now())
+            );
+        }
+
+        return saved;
     }
 
     // --------------------------------------------------
