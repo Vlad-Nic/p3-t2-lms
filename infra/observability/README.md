@@ -37,9 +37,11 @@ p95 latency needs `management.metrics.distribution.percentiles-histogram.http.se
 
 ## Tracing (P3-OBS-003)
 
-Services send traces over OTLP to Tempo at `http://localhost:4318/v1/traces` (override with `OTLP_TRACING_ENDPOINT`). Every request is sampled locally; set `TRACING_SAMPLING_PROBABILITY` lower in shared environments.
+Services send traces over OTLP to Jaeger at `http://localhost:4318/v1/traces` (override with `OTLP_TRACING_ENDPOINT`). Every request is sampled locally; set `TRACING_SAMPLING_PROBABILITY` lower in shared environments.
 
-With tracing on, every JSON log line inside a request carries `traceId` and `spanId`, and error responses put the same `traceId` in `ApiError.traceId`. To follow a request, copy the `traceId` from a log line or an error body, then in Grafana open **Explore**, pick **Tempo**, and paste it into the TraceQL box. The trace shows the HTTP call with its timing, status and route.
+With tracing on, every JSON log line inside a request carries `traceId` and `spanId`, and error responses put the same `traceId` in `ApiError.traceId`. To follow a request, copy the `traceId` from a log line or an error body, then open Jaeger at http://localhost:16686 and paste it into the trace ID search at the top, or in Grafana open **Explore**, pick **Jaeger**, and choose the **TraceID** query type. The trace shows the HTTP call with its timing, status and route.
+
+Jaeger keeps traces in memory, so they are gone after `docker compose down` or a restart.
 
 A service needs `spring-boot-starter-opentelemetry` and the `management.tracing` / `management.opentelemetry` block from review-service's `application.yml`.
 
