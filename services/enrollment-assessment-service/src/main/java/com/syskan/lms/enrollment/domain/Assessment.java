@@ -49,6 +49,10 @@ public class Assessment extends BaseEntity {
         this.passMark = passMark;
     }
 
+    public void publish() { status = AssessmentStatus.PUBLISHED; }
+    public void close() { status = AssessmentStatus.CLOSED; }
+    public void deactivate() { active = false; }
+
     public UUID getCourseId() { return courseId; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
