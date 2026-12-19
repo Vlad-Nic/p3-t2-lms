@@ -1,8 +1,9 @@
-# MSG-001 — Enrollment and assessment messaging contracts (proposal)
+# MSG-001 — Enrollment and assessment messaging contracts
 
-Status: proposed, pending team confirmation. Based on the HLD/LLD and ADR 0001.
-The HLD/LLD uses British spelling (enrolment); the proposed contracts below use
-American spelling (enrollment) to match the service. Confirm before integration.
+Status: reviewed and agreed with the coordinating teammate; confirmation with
+remaining producer/consumer service owners is required before runtime integration.
+Based on the HLD/LLD and ADR 0001. The HLD/LLD uses British spelling (enrolment);
+these contracts use American spelling (enrollment) to match the service.
 
 | Topic | Event types | Partition key | Producer | Consumer |
 | --- | --- | --- | --- | --- |
@@ -38,7 +39,7 @@ implemented in this batch.
 }
 ```
 
-| Event | Proposed payload fields |
+| Event | Payload fields |
 | --- | --- |
 | ValidateCourse | sagaId, enrollmentId, courseId, learnerId |
 | CourseValidated | sagaId, enrollmentId, courseId |
@@ -54,7 +55,7 @@ review eligibility; confirm the exact payload with the Review Service owner.
 
 ## Persistence conventions
 
-See V2__messaging_tables.sql for exact proposed column definitions.
+See V2__messaging_tables.sql for the exact column definitions implemented in this batch.
 
 - outbox.id matches the envelope eventId. The payload column stores the complete
   serialized envelope, not just its nested payload object.
@@ -65,5 +66,6 @@ See V2__messaging_tables.sql for exact proposed column definitions.
   corresponding business operation must share a database transaction.
 - Consumer offset acknowledgment follows successful processing/commit.
 - UUID columns use CHAR(36) and audit timestamps use UTC DATETIME(6).
-- The schema and naming are proposed, pending team agreement. Runtime publishers,
-  listeners, saga state and actual lifecycle event generation come later.
+- Confirm compatibility with the remaining producer/consumer service owners
+  before runtime integration. Runtime publishers, listeners, saga state and
+  actual lifecycle event generation come later.
