@@ -68,13 +68,23 @@ public class User extends BaseEntity {
     protected User() {
     }
 
-    // Self-registration (FR-001): the caller passes the LEARNER role.
-    public User(String email, String passwordHash, String firstName, String lastName, Role firstRole) {
+    private User(String email, String passwordHash, String firstName, String lastName, Role firstRole) {
         this.email = normaliseEmail(email);
         this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash is required");
         this.firstName = requireText(firstName, "firstName");
         this.lastName = requireText(lastName, "lastName");
-        roles.add(new UserRole(this, Objects.requireNonNull(firstRole, "firstRole is required"), SYSTEM));
+        roles.add(new UserRole(this, firstRole, SYSTEM));
+    }
+
+    // Self-registration (FR-001) is the only way to create a user, and it can only ever
+    // give LEARNER (review request on PR 1). Other roles are granted later by an admin.
+    public static User registerLearner(String email, String passwordHash, String firstName, String lastName,
+                                       Role learnerRole) {
+        Objects.requireNonNull(learnerRole, "learnerRole is required");
+        if (learnerRole.getName() != RoleName.LEARNER) {
+            throw new IllegalArgumentException("Self-registration can only give the LEARNER role");
+        }
+        return new User(email, passwordHash, firstName, lastName, learnerRole);
     }
 
     // Trimmed and lowercased, so "Ana@X.com " and "ana@x.com" are the same account.

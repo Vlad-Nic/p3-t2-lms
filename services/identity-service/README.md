@@ -6,15 +6,15 @@ common columns, UTC, Flyway per service, no root default).
 
 ## Status
 
-PR 1 (this one): foundation only. Database, entities, repositories and tests.
-No REST endpoints and no security yet, so never expose it to real traffic.
+PR 2 (this one): register, login, RS256 access tokens, JWKS and `/users/me`.
+Admin endpoints come in PR 3 and refresh tokens in PR 4.
 
 | PR | Scope |
 |----|-------|
 | 1 | Skeleton, `V1__baseline.sql`, `User` / `Role` / `UserRole`, repositories |
-| 2 | RS256 signing, `/.well-known/jwks.json`, register and login |
+| 2 | RS256 signing, `/.well-known/jwks.json`, register, login (with lockout), `/users/me` |
 | 3 | Admin user search, role and status changes, audit entries |
-| 4 | Refresh token rotation, lockout on login, outbox events to `lms.identity.events` |
+| 4 | Refresh token rotation, outbox events to `lms.identity.events` |
 
 ## Test
 
@@ -34,8 +34,26 @@ Create a MySQL 8.4 database `identity_db` with its own user, then set (never com
 $env:DB_URL = "jdbc:mysql://localhost:3306/identity_db"
 $env:DB_USERNAME = "<identity-user>"
 $env:DB_PASSWORD = "<password>"
+$env:JWT_PRIVATE_KEY_LOCATION = "file:C:/path/outside/the/repo/jwt_private.pem"
 .\mvnw.cmd spring-boot:run
 ```
+
+Without `JWT_PRIVATE_KEY_LOCATION` the service makes a new random key on every start (fine for
+dev and tests, logs a warning). Make a key with
+`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt_private.pem`.
+Never commit the `.pem` file.
+
+## Endpoints
+
+| Method | Path | Auth | Result |
+|--------|------|------|--------|
+| POST | `/api/v1/auth/register` | public | 201 user (always LEARNER); 409 `EMAIL_TAKEN`; 400 `VALIDATION_FAILED` |
+| POST | `/api/v1/auth/login` | public | 200 `{accessToken, tokenType, expiresIn}`; 401 `INVALID_CREDENTIALS`; 423 `ACCOUNT_LOCKED`; 403 `ACCOUNT_INACTIVE` |
+| GET | `/api/v1/users/me` | Bearer token | 200 own user; 401 no/bad token; 404 `USER_NOT_FOUND` |
+| GET | `/.well-known/jwks.json` | public | Public signing key(s) for the gateway and services |
+
+Token contract (claims, kid, JWKS caching): see `docs/adr/0002-identity-token-contract.md`.
+Errors all use the same body: `timestamp, status, code, message, path, traceId, fieldErrors`.
 
 Port 8081 (override with `PORT`). Health: `/actuator/health`, readiness: `/actuator/health/readiness`.
 

@@ -160,7 +160,7 @@ class UserRepositoryTest extends MySqlTestBase {
     }
 
     private User newLearner(String email, String first, String last) {
-        return new User(email, "hash", first, last, roles.findByName(RoleName.LEARNER).orElseThrow());
+        return User.registerLearner(email, "hash", first, last, roles.findByName(RoleName.LEARNER).orElseThrow());
     }
 
     // Sends pending SQL and forgets cached objects, so the next read really comes from MySQL.
