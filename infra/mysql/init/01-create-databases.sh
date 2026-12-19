@@ -21,7 +21,7 @@ SQL
 create_db identity_db     identity_user     "$IDENTITY_DB_PASSWORD"
 create_db course_db       course_user       "$COURSE_DB_PASSWORD"
 create_db content_db      content_user      "$CONTENT_DB_PASSWORD"
-create_db enrollment_db   enrollment_user   "$ENROLLMENT_DB_PASSWORD"
+create_db enrollment_assessment_db enrollment_user   "$ENROLLMENT_DB_PASSWORD"
 create_db review_db       review_user       "$REVIEW_DB_PASSWORD"
 create_db notification_db notification_user "$NOTIFICATION_DB_PASSWORD"
 mysql --protocol=socket -uroot -p"$MYSQL_ROOT_PASSWORD" -e "FLUSH PRIVILEGES;"
