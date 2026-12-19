@@ -9,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -30,7 +31,15 @@ public class OutboxWriter {
     @Transactional(propagation = Propagation.MANDATORY)
     public OutboxEvent append(UUID actorId, String aggregateType, UUID aggregateId,
                               MessagingEventType type, String traceId, Map<String, ?> payload) {
-        Map<String, ?> data = Map.copyOf(payload);
+        // Optional null values are omitted from the wire envelope. Required
+        // event-specific fields remain the responsibility of the calling workflow.
+        Map<String, Object> data = new LinkedHashMap<>();
+        Objects.requireNonNull(payload, "payload is required").forEach((key, value) -> {
+            Objects.requireNonNull(key, "payload field name is required");
+            if (value != null) {
+                data.put(key, value);
+            }
+        });
         UUID messageKey = UUID.fromString(Objects.requireNonNull(
                 data.get(type.keyField()), "Missing partition key: " + type.keyField()).toString());
         UUID eventId = UUID.randomUUID();

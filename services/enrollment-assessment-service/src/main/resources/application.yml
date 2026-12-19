@@ -28,10 +28,15 @@ spring:
       acks: all
       properties:
         "[enable.idempotence]": true
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
     consumer:
       group-id: enrollment-assessment-service
       auto-offset-reset: earliest
       enable-auto-commit: false
+      properties:
+        "[allow.auto.create.topics]": false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     listener:
@@ -53,6 +58,18 @@ management:
 
 # Provisional local URLs; align these with the identity and course service owners.
 lms:
+  messaging:
+    # Enable only when a real saga handler and source/DLT topics are deployed.
+    course-replies-enabled: ${COURSE_REPLIES_ENABLED:false}
+    retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
+  outbox:
+    # Initial send plus three retries by default.
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}
+    enabled: ${OUTBOX_ENABLED:true}
+    batch-size: ${OUTBOX_BATCH_SIZE:20}
+    poll-delay-ms: ${OUTBOX_POLL_DELAY_MS:1000}
+    retry-delay-ms: ${OUTBOX_RETRY_DELAY_MS:5000}
+    ack-timeout-ms: ${OUTBOX_ACK_TIMEOUT_MS:15000}
   security:
     issuer: ${JWT_ISSUER:lms-identity-service}
     jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}

@@ -28,5 +28,8 @@ public abstract class MySqlTestBase {
         registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
+        // Integration tests explicitly drive the relay; never contact a real broker in the background.
+        registry.add("lms.outbox.enabled", () -> false);
+        registry.add("lms.messaging.course-replies-enabled", () -> false);
     }
 }

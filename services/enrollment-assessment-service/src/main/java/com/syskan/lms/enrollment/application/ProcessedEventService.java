@@ -24,11 +24,21 @@ public class ProcessedEventService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean claim(UUID eventId, String eventType, String consumerName, UUID actorId) {
+        return claimAs(eventId, eventType, consumerName,
+                Objects.requireNonNull(actorId, "actorId is required").toString());
+    }
+
+    /** Infrastructure events may not carry a user ID; ADR 0001 permits system audit attribution. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean claimSystem(UUID eventId, String eventType, String consumerName) {
+        return claimAs(eventId, eventType, consumerName, "system");
+    }
+
+    private boolean claimAs(UUID eventId, String eventType, String consumerName, String actor) {
         String candidateId = UUID.randomUUID().toString();
         String event = Objects.requireNonNull(eventId, "eventId is required").toString();
         String type = Objects.requireNonNull(eventType, "eventType is required");
         String consumer = Objects.requireNonNull(consumerName, "consumerName is required");
-        String actor = Objects.requireNonNull(actorId, "actorId is required").toString();
 
         // The unique key serializes competing consumers. Do not rely on the update
         // count: MySQL connector affected/found-row settings can change that result.

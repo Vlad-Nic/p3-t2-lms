@@ -32,6 +32,21 @@ class MessagingMigrationTest extends MySqlTestBase {
     }
 
     @Test
+    void flywayAppliedFailedStatusMigration() {
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '3' AND success = 1",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void outboxAcceptsFailedStatus() {
+        String id = insertOutbox();
+        jdbc.update("UPDATE outbox SET status = 'FAILED', retry_count = 4 WHERE id = ?", id);
+        assertThat(jdbc.queryForObject("SELECT status FROM outbox WHERE id = ?", String.class, id))
+                .isEqualTo("FAILED");
+    }
+
+    @Test
     void messagingTablesHaveCommonColumns() {
         for (String table : new String[]{
                 "outbox", "processed_events"}) {

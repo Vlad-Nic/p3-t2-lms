@@ -69,17 +69,27 @@ public class OutboxEvent extends BaseEntity {
         status = OutboxStatus.SENT;
     }
 
-    /** Keep the existing event ID and payload when scheduling a retry. */
-    public void recordFailure(Instant nextAttempt) {
+    /**
+     * Count failed publication attempts (including the initial send).
+     * Leave the message unchanged for retry, or stop at the configured limit.
+     */
+    public void recordFailure(Instant nextAttempt, int maxAttempts) {
         requireNew();
+        if (maxAttempts < 1) {
+            throw new IllegalArgumentException("maxAttempts must be at least 1");
+        }
         Instant retryAt = micros(nextAttempt);
         retryCount = Math.incrementExact(retryCount);
-        nextAttemptAt = retryAt;
+        if (retryCount >= maxAttempts) {
+            status = OutboxStatus.FAILED;
+        } else {
+            nextAttemptAt = retryAt;
+        }
     }
 
     private void requireNew() {
         if (status != OutboxStatus.NEW) {
-            throw new IllegalStateException("Outbox event has already been sent");
+            throw new IllegalStateException("Outbox event is no longer NEW");
         }
     }
 
