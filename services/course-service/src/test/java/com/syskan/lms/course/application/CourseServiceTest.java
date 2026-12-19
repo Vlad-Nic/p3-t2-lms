@@ -36,6 +36,7 @@ class CourseServiceTest extends MySqlTestBase {
 
     private UUID javaId;
     private final UUID trainerId = UUID.randomUUID();
+    private final CourseActor admin = new CourseActor(UUID.randomUUID(), true);
 
     @BeforeEach
     void freshData() {
@@ -47,7 +48,7 @@ class CourseServiceTest extends MySqlTestBase {
 
     @Test
     void createReturnsADraftWithTheCategoryName() {
-        CourseResponse created = service.createCourse(
+        CourseResponse created = service.createCourse(admin,
                 new CreateCourseRequest("Intro", "Basics", javaId, trainerId, CourseLevel.BEGINNER));
 
         assertThat(created.id()).isNotNull();
@@ -62,7 +63,7 @@ class CourseServiceTest extends MySqlTestBase {
 
     @Test
     void createWithoutCategoryIsAllowedForADraft() {
-        CourseResponse created = service.createCourse(
+        CourseResponse created = service.createCourse(admin,
                 new CreateCourseRequest("Intro", "Basics", null, null, null));
 
         assertThat(created.categoryId()).isNull();
@@ -73,7 +74,7 @@ class CourseServiceTest extends MySqlTestBase {
     void createWithUnknownCategoryIsRejected() {
         UUID unknown = UUID.randomUUID();
 
-        assertThatThrownBy(() -> service.createCourse(
+        assertThatThrownBy(() -> service.createCourse(admin,
                 new CreateCourseRequest("Intro", "Basics", unknown, trainerId, null)))
                 .isInstanceOf(CategoryNotFoundException.class)
                 .hasMessageContaining(unknown.toString())
@@ -106,7 +107,7 @@ class CourseServiceTest extends MySqlTestBase {
     void publishSavesStatusAndPublishDate() {
         UUID id = createReadyDraft();
 
-        CourseResponse published = service.publishCourse(id);
+        CourseResponse published = service.publishCourse(admin, id);
 
         assertThat(published.status()).isEqualTo(CourseStatus.PUBLISHED);
         assertThat(published.publishedAt()).isNotNull();
@@ -117,18 +118,18 @@ class CourseServiceTest extends MySqlTestBase {
 
     @Test
     void publishIsRefusedWhenTheCourseIsNotReady() {
-        UUID id = service.createCourse(new CreateCourseRequest("Intro", "Basics", javaId, null, null)).id();
+        UUID id = service.createCourse(admin, new CreateCourseRequest("Intro", "Basics", javaId, null, null)).id();
 
-        assertThatThrownBy(() -> service.publishCourse(id)).isInstanceOf(CourseNotReadyException.class);
+        assertThatThrownBy(() -> service.publishCourse(admin, id)).isInstanceOf(CourseNotReadyException.class);
         assertThat(service.getCourse(id).status()).isEqualTo(CourseStatus.DRAFT);
     }
 
     @Test
     void archiveAPublishedCourse() {
         UUID id = createReadyDraft();
-        service.publishCourse(id);
+        service.publishCourse(admin, id);
 
-        CourseResponse archived = service.archiveCourse(id);
+        CourseResponse archived = service.archiveCourse(admin, id);
 
         assertThat(archived.status()).isEqualTo(CourseStatus.ARCHIVED);
         assertThat(service.getCourse(id).status()).isEqualTo(CourseStatus.ARCHIVED);
@@ -138,17 +139,17 @@ class CourseServiceTest extends MySqlTestBase {
     void archiveADraftIsRefused() {
         UUID id = createReadyDraft();
 
-        assertThatThrownBy(() -> service.archiveCourse(id)).isInstanceOf(InvalidStatusTransitionException.class);
+        assertThatThrownBy(() -> service.archiveCourse(admin, id)).isInstanceOf(InvalidStatusTransitionException.class);
         assertThat(service.getCourse(id).status()).isEqualTo(CourseStatus.DRAFT);
     }
 
     @Test
     void publishAnUnknownCourseIsNotFound() {
-        assertThatThrownBy(() -> service.publishCourse(UUID.randomUUID()))
+        assertThatThrownBy(() -> service.publishCourse(admin, UUID.randomUUID()))
                 .isInstanceOf(CourseNotFoundException.class);
     }
 
     private UUID createReadyDraft() {
-        return service.createCourse(new CreateCourseRequest("Intro", "Basics", javaId, trainerId, null)).id();
+        return service.createCourse(admin, new CreateCourseRequest("Intro", "Basics", javaId, trainerId, null)).id();
     }
 }

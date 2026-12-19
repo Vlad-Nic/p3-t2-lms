@@ -22,10 +22,14 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.annotation.Transactional;
 
 // TDD: written BEFORE the Category/Course classes and the two repositories exist.
-// @Transactional = every test is rolled back at the end, so tests don't see each other's rows.
+// Rollback undoes this test's writes, not rows committed earlier by another test class.
 @SpringBootTest
 @Transactional
 class CourseRepositoryTest extends MySqlTestBase {
+
+    // Category names are unique in MySQL. Give each test its own names.
+    private final String javaName = "Java-" + UUID.randomUUID();
+    private final String cloudName = "Cloud-" + UUID.randomUUID();
 
     @Autowired
     private CategoryRepository categories;
@@ -41,10 +45,10 @@ class CourseRepositoryTest extends MySqlTestBase {
 
     @Test
     void savesCategoryWithUuidAndCommonColumns() {
-        Category saved = categories.saveAndFlush(new Category("Java", "Core Java courses"));
+        Category saved = categories.saveAndFlush(new Category(javaName, "Core Java courses"));
         clearCache();
 
-        Category found = categories.findByName("Java").orElseThrow();
+        Category found = categories.findByName(javaName).orElseThrow();
 
         assertThat(found.getId()).isEqualTo(saved.getId());
         assertThat(found.getDescription()).isEqualTo("Core Java courses");
@@ -56,7 +60,7 @@ class CourseRepositoryTest extends MySqlTestBase {
 
     @Test
     void savesCourseWithEveryField() {
-        Category cloud = categories.save(new Category("Cloud", null));
+        Category cloud = categories.save(new Category(cloudName, null));
         UUID trainerId = UUID.randomUUID();
         LocalDateTime publishedAt = LocalDateTime.of(2026, 12, 1, 9, 30);
         Course course = new Course("Intro to AWS", "Learn the basics");
@@ -72,7 +76,7 @@ class CourseRepositoryTest extends MySqlTestBase {
 
         assertThat(found.getTitle()).isEqualTo("Intro to AWS");
         assertThat(found.getDescription()).isEqualTo("Learn the basics");
-        assertThat(found.getCategory().getName()).isEqualTo("Cloud");
+        assertThat(found.getCategory().getName()).isEqualTo(cloudName);
         assertThat(found.getTrainerId()).isEqualTo(trainerId);
         assertThat(found.getLevel()).isEqualTo(CourseLevel.BEGINNER);
         assertThat(found.getStatus()).isEqualTo(CourseStatus.PUBLISHED);
@@ -139,8 +143,8 @@ class CourseRepositoryTest extends MySqlTestBase {
 
     @Test
     void findsPublishedCoursesInACategoryOnePageAtATime() {
-        Category java = categories.save(new Category("Java", null));
-        Category cloud = categories.save(new Category("Cloud", null));
+        Category java = categories.save(new Category(javaName, null));
+        Category cloud = categories.save(new Category(cloudName, null));
         courses.save(published(java, "Java 1"));
         courses.save(published(java, "Java 2"));
         courses.save(published(java, "Java 3"));
