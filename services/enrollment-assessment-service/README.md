@@ -14,7 +14,10 @@ mvn clean verify
 ```
 
 The tests automatically start an isolated MySQL 8.4 container and apply the
-Flyway migrations. No local database or credentials are required for tests.
+Flyway migrations. The Kafka integration test also starts an isolated
+Apache Kafka 4.0.0 broker (KRaft) using Testcontainers. No local database,
+running Kafka service, Compose stack or credentials are required for tests.
+The first run downloads the MySQL and Kafka images.
 Both line and branch JaCoCo gates are 95%; the bootstrap main method is
 excluded from the gate, matching course-service. The report is under
 `target/site/jacoco/index.html`.
@@ -64,7 +67,8 @@ still cause duplicate delivery. Consumer idempotence is required. Delayed
 retries may reorder events; consumers must not assume global or strict
 business-event order.
 
-The test suite disables scheduling and exercises the publisher explicitly.
+The test suite disables background outbox publishing and exercises the
+publisher explicitly.
 ## Kafka course-reply consumer
 
 The listener infrastructure handles MSG-001 CourseValidated and CourseRejected
@@ -89,8 +93,23 @@ there after retries. DLT publication requires broker acknowledgment. If it
 fails, the source offset must not advance. Do not assume exactly-once DLT
 delivery. The DLT is retained for investigation; no automatic replay is enabled.
 
-The real saga handler, other incoming event listeners and actual broker
-integration tests follow in subsequent batches.
+The real saga handler and other incoming event listeners follow in subsequent
+batches. The end-to-end KafkaMessagingIntegrationTest explicitly starts the
+listener with a test-only handler and provisions isolated source, publication,
+and DLT topics (three partitions, replication factor one). It verifies broker
+publication and rejection, redelivery and deduplication, offsets after
+successful transactions, recovery after a simulated deadlock, and DLT
+publication after malformed or exhausted messages. The existing mocked
+tests separately cover failed DLT recovery and acknowledgment timeouts.
+
+Run only the broker integration test while developing:
+
+```powershell
+mvn "-Dtest=KafkaMessagingIntegrationTest" test
+```
+
+Run `mvn clean verify` afterwards to execute the entire test suite and the
+unchanged 95% line and branch coverage gates.
 
 ## Baseline schema decisions
 
