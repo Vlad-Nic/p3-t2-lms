@@ -1,10 +1,8 @@
+
 package com.syskan.lms.content;
 
 import com.syskan.lms.content.common.dto.CourseProgressResponse;
-import com.syskan.lms.content.common.dto.LessonResponse;
 import com.syskan.lms.content.common.dto.ModuleResponse;
-import com.syskan.lms.content.common.dto.ProgressResponse;
-import com.syskan.lms.content.common.dto.ResourceResponse;
 import com.syskan.lms.content.common.exception.InvalidOperationException;
 import com.syskan.lms.content.common.exception.ResourceNotFoundException;
 import com.syskan.lms.content.domain.CourseModule;
@@ -13,6 +11,7 @@ import com.syskan.lms.content.domain.LearningResource;
 import com.syskan.lms.content.domain.Lesson;
 import com.syskan.lms.content.domain.ProgressStatus;
 import com.syskan.lms.content.domain.ResourceType;
+import com.syskan.lms.content.infrastructure.ContentEventPublisher;
 import com.syskan.lms.content.infrastructure.CourseModuleRepository;
 import com.syskan.lms.content.infrastructure.LearnerProgressRepository;
 import com.syskan.lms.content.infrastructure.LearningResourceRepository;
@@ -27,7 +26,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -36,9 +34,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,6 +50,9 @@ class ContentServiceImplTest {
 
     @Mock
     private LearningResourceRepository learningResourceRepository;
+
+    @Mock
+    private ContentEventPublisher contentEventPublisher;
 
     @InjectMocks
     private ContentServiceImpl contentService;
@@ -74,6 +72,20 @@ class ContentServiceImplTest {
         learnerId = UUID.randomUUID();
         createdBy = UUID.randomUUID();
         resourceId = UUID.randomUUID();
+    }
+
+    // --------------------------------------------------
+    // HELPER METHODS
+    // --------------------------------------------------
+
+    private Lesson mockLessonWithModule() {
+        CourseModule module = mock(CourseModule.class);
+        when(module.getCourseId()).thenReturn(courseId);
+
+        Lesson lesson = mock(Lesson.class);
+        when(lesson.getModule()).thenReturn(module);
+
+        return lesson;
     }
 
     // --------------------------------------------------
@@ -102,16 +114,20 @@ class ContentServiceImplTest {
     @Test
     void reorderModules_shouldThrowWhenOrderingSizeMismatch() {
         CourseModule m1 = new CourseModule(courseId, "M1", "D1", 1, createdBy);
+
         when(courseModuleRepository.findAllByCourseIdOrderByPositionAsc(courseId))
                 .thenReturn(Collections.singletonList(m1));
 
         assertThrows(IllegalArgumentException.class,
-                () -> contentService.reorderModules(courseId, Arrays.asList(UUID.randomUUID(), UUID.randomUUID())));
+                () -> contentService.reorderModules(
+                        courseId,
+                        Arrays.asList(UUID.randomUUID(), UUID.randomUUID())));
     }
 
     @Test
     void reorderModules_shouldThrowWhenOrderingIsNull() {
         CourseModule m1 = new CourseModule(courseId, "M1", "D1", 1, createdBy);
+
         when(courseModuleRepository.findAllByCourseIdOrderByPositionAsc(courseId))
                 .thenReturn(Collections.singletonList(m1));
 
@@ -122,11 +138,12 @@ class ContentServiceImplTest {
     @Test
     void reorderModules_shouldThrowWhenInvalidIdsOrDuplicates() {
         UUID id1 = UUID.randomUUID();
+
         CourseModule m1 = new CourseModule(courseId, "M1", "D1", 1, createdBy);
+
         when(courseModuleRepository.findAllByCourseIdOrderByPositionAsc(courseId))
                 .thenReturn(Collections.singletonList(m1));
 
-        // Duplicate IDs
         assertThrows(IllegalArgumentException.class,
                 () -> contentService.reorderModules(courseId, Arrays.asList(id1, id1)));
     }
@@ -138,6 +155,7 @@ class ContentServiceImplTest {
     @Test
     void addLesson_shouldCreateLessonWithNextPosition() {
         CourseModule module = new CourseModule(courseId, "M", "D", 1, createdBy);
+
         when(courseModuleRepository.findById(moduleId)).thenReturn(Optional.of(module));
         when(lessonRepository.countByModule_Id(moduleId)).thenReturn(1L);
 
@@ -191,7 +209,8 @@ class ContentServiceImplTest {
 
     @Test
     void updateProgress_shouldSetCompletedWhen100() {
-        Lesson lesson = mock(Lesson.class);
+        Lesson lesson = mockLessonWithModule();
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(lesson));
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.empty());
@@ -208,7 +227,8 @@ class ContentServiceImplTest {
 
     @Test
     void updateProgress_shouldSetInProgressWhenPartial() {
-        Lesson lesson = mock(Lesson.class);
+        Lesson lesson = mockLessonWithModule();
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(lesson));
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.empty());
@@ -225,7 +245,8 @@ class ContentServiceImplTest {
 
     @Test
     void updateProgress_shouldSetNotStartedWhenZero() {
-        Lesson lesson = mock(Lesson.class);
+        Lesson lesson = mockLessonWithModule();
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(lesson));
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.empty());
@@ -242,7 +263,8 @@ class ContentServiceImplTest {
 
     @Test
     void updateProgress_shouldPreserveExistingStartedAtOnComplete() {
-        Lesson lesson = mock(Lesson.class);
+        Lesson lesson = mockLessonWithModule();
+
         LearnerProgress existing = new LearnerProgress(learnerId, lesson, "actor");
         existing.setStartedAt(Instant.now().minusSeconds(100));
 
@@ -273,7 +295,8 @@ class ContentServiceImplTest {
 
     @Test
     void markComplete_shouldMarkNewProgressComplete() {
-        Lesson lesson = mock(Lesson.class);
+        Lesson lesson = mockLessonWithModule();
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(lesson));
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.empty());
@@ -290,9 +313,11 @@ class ContentServiceImplTest {
 
     @Test
     void markComplete_shouldPreserveExistingTimestamps() {
-        Lesson lesson = mock(Lesson.class);
+        Lesson lesson = mockLessonWithModule();
+
         Instant started = Instant.now().minusSeconds(200);
         Instant completed = Instant.now().minusSeconds(100);
+
         LearnerProgress existing = new LearnerProgress(learnerId, lesson, "actor");
         existing.setStartedAt(started);
         existing.setCompletedAt(completed);
@@ -315,7 +340,8 @@ class ContentServiceImplTest {
 
     @Test
     void findCourseIdForLesson_shouldDelegate() {
-        when(lessonRepository.findCourseIdByLessonId(lessonId)).thenReturn(Optional.of(courseId));
+        when(lessonRepository.findCourseIdByLessonId(lessonId))
+                .thenReturn(Optional.of(courseId));
 
         Optional<UUID> result = contentService.findCourseIdForLesson(lessonId);
 
@@ -339,11 +365,13 @@ class ContentServiceImplTest {
     void isCourseComplete_shouldReturnTrueWhenAllRequiredCompleted() {
         Lesson l1 = mock(Lesson.class);
         when(l1.getId()).thenReturn(lessonId);
+
         when(lessonRepository.findAllByModule_CourseIdAndRequiredTrue(courseId))
                 .thenReturn(Collections.singletonList(l1));
 
         LearnerProgress p = new LearnerProgress(learnerId, l1, "actor");
         p.setStatus(ProgressStatus.COMPLETED);
+
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.of(p));
 
@@ -354,8 +382,10 @@ class ContentServiceImplTest {
     void isCourseComplete_shouldReturnFalseWhenProgressMissing() {
         Lesson l1 = mock(Lesson.class);
         when(l1.getId()).thenReturn(lessonId);
+
         when(lessonRepository.findAllByModule_CourseIdAndRequiredTrue(courseId))
                 .thenReturn(Collections.singletonList(l1));
+
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.empty());
 
@@ -366,11 +396,13 @@ class ContentServiceImplTest {
     void isCourseComplete_shouldReturnFalseWhenProgressNotCompleted() {
         Lesson l1 = mock(Lesson.class);
         when(l1.getId()).thenReturn(lessonId);
+
         when(lessonRepository.findAllByModule_CourseIdAndRequiredTrue(courseId))
                 .thenReturn(Collections.singletonList(l1));
 
         LearnerProgress p = new LearnerProgress(learnerId, l1, "actor");
         p.setStatus(ProgressStatus.IN_PROGRESS);
+
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.of(p));
 
@@ -410,6 +442,7 @@ class ContentServiceImplTest {
 
         when(lesson.getResources()).thenReturn(Collections.singletonList(resource));
         when(module.getLessons()).thenReturn(Collections.singletonList(lesson));
+
         when(courseModuleRepository.findModulesWithLessonsByCourseId(courseId))
                 .thenReturn(Collections.singletonList(module));
 
@@ -425,9 +458,7 @@ class ContentServiceImplTest {
 
     @Test
     void getCourseProgress_shouldComputeCompletionPercent() {
-
         Lesson requiredLesson = mock(Lesson.class);
-
         when(requiredLesson.getId()).thenReturn(lessonId);
 
         when(lessonRepository.findAllByModule_CourseIdAndRequiredTrue(courseId))
@@ -436,7 +467,6 @@ class ContentServiceImplTest {
         when(courseModuleRepository.findModulesWithLessonsByCourseId(courseId))
                 .thenReturn(Collections.emptyList());
 
-        // No progress yet → creates transient NOT_STARTED
         when(learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId))
                 .thenReturn(Optional.empty());
 
@@ -446,16 +476,11 @@ class ContentServiceImplTest {
         assertEquals(courseId, response.getCourseId());
         assertEquals(0, response.getCompletionPercent());
         assertFalse(response.isCompleted());
-        //assertEquals(1, response.getLessonProgress().size());
-
-
     }
 
     @Test
     void getCourseProgress_shouldReportCompleteWhenAllRequiredDone() {
-
         Lesson requiredLesson = mock(Lesson.class);
-
         when(requiredLesson.getId()).thenReturn(lessonId);
 
         when(lessonRepository.findAllByModule_CourseIdAndRequiredTrue(courseId))
@@ -475,14 +500,13 @@ class ContentServiceImplTest {
 
         assertEquals(100, response.getCompletionPercent());
         assertTrue(response.isCompleted());
-        //assertEquals(1, response.getLessonProgress().size());
-
     }
 
     @Test
     void getCourseProgress_shouldReturnZeroWhenNoRequiredLessons() {
         when(lessonRepository.findAllByModule_CourseIdAndRequiredTrue(courseId))
                 .thenReturn(Collections.emptyList());
+
         when(courseModuleRepository.findModulesWithLessonsByCourseId(courseId))
                 .thenReturn(Collections.emptyList());
 
@@ -502,12 +526,14 @@ class ContentServiceImplTest {
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
-                () -> contentService.addResource(lessonId, "T", "D", ResourceType.VIDEO, "url", "f", "m", createdBy));
+                () -> contentService.addResource(
+                        lessonId, "T", "D", ResourceType.VIDEO, "url", "f", "m", createdBy));
     }
 
     @Test
     void addResource_shouldCreateWithNextDisplayOrder() {
         Lesson lesson = mock(Lesson.class);
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(lesson));
         when(learningResourceRepository.countByLesson_Id(lessonId)).thenReturn(2L);
         when(learningResourceRepository.save(any(LearningResource.class)))
@@ -551,6 +577,7 @@ class ContentServiceImplTest {
     @Test
     void updateModule_shouldThrowWhenReloadFails() {
         CourseModule existing = new CourseModule(courseId, "Old", "OldD", 1, createdBy);
+
         when(courseModuleRepository.findById(moduleId)).thenReturn(Optional.of(existing));
         when(courseModuleRepository.findByIdWithLessons(moduleId)).thenReturn(Optional.empty());
 
@@ -573,6 +600,7 @@ class ContentServiceImplTest {
     @Test
     void deleteModule_shouldDelete() {
         CourseModule existing = new CourseModule(courseId, "M", "D", 1, createdBy);
+
         when(courseModuleRepository.findById(moduleId)).thenReturn(Optional.of(existing));
 
         contentService.deleteModule(moduleId);
@@ -595,6 +623,7 @@ class ContentServiceImplTest {
     @Test
     void updateLesson_shouldUpdateAndReturnReloadedLesson() {
         CourseModule module = new CourseModule(courseId, "M", "D", 1, createdBy);
+
         Lesson existing = new Lesson(module, "Old", "OldD", 1, false, createdBy);
         Lesson reloaded = new Lesson(module, "New", "NewD", 1, true, createdBy);
 
@@ -611,7 +640,9 @@ class ContentServiceImplTest {
     @Test
     void updateLesson_shouldThrowWhenReloadFails() {
         CourseModule module = new CourseModule(courseId, "M", "D", 1, createdBy);
+
         Lesson existing = new Lesson(module, "Old", "OldD", 1, false, createdBy);
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(existing));
         when(lessonRepository.findByIdWithResources(lessonId)).thenReturn(Optional.empty());
 
@@ -634,7 +665,9 @@ class ContentServiceImplTest {
     @Test
     void deleteLesson_shouldDelete() {
         CourseModule module = new CourseModule(courseId, "M", "D", 1, createdBy);
+
         Lesson existing = new Lesson(module, "L", "D", 1, true, createdBy);
+
         when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(existing));
 
         contentService.deleteLesson(lessonId);
