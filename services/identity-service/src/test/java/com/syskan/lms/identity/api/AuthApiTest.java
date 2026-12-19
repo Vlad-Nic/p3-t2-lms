@@ -3,11 +3,18 @@ package com.syskan.lms.identity.api;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.syskan.lms.identity.domain.User;
+import com.syskan.lms.identity.security.JwtProperties;
+import com.syskan.lms.identity.security.RsaKeys;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import com.syskan.lms.identity.support.MySqlTestBase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +23,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -32,6 +44,15 @@ class AuthApiTest extends MySqlTestBase {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
+    @Autowired
+    private RsaKeys rsaKeys;
 
     private MockMvc mvc;
 
@@ -141,10 +162,46 @@ class AuthApiTest extends MySqlTestBase {
     }
 
     @Test
-    void usersMeNeedsAValidToken() throws Exception {
-        mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer not.a.token"))
-                .andExpect(status().isUnauthorized());
+    void missingGarbageAndExpiredTokensGetThe401ApiErrorBody() throws Exception {
+        expectUnauthorizedBody(mvc.perform(get("/api/v1/users/me")));
+        expectUnauthorizedBody(mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer not.a.token")));
+        expectUnauthorizedBody(mvc.perform(get("/api/v1/users/me")
+                .header("Authorization", "Bearer " + expiredToken())));
+    }
+
+    @Test
+    void passwordOver72BytesIsRejected() throws Exception {
+        // 37 x é = 37 characters (passes @Size) but 74 bytes (bcrypt would cut it).
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
+                        .content("{\"email\":\"ana@example.com\",\"password\":\"%s\",\"firstName\":\"Ana\",\"lastName\":\"Lima\"}"
+                                .formatted("é".repeat(37))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("passwordWithinBcryptLimit"));
+    }
+
+    private static void expectUnauthorizedBody(org.springframework.test.web.servlet.ResultActions result)
+            throws Exception {
+        result.andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.path").value("/api/v1/users/me"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
+    }
+
+    // Signed with our real key, right issuer and audience, but it ran out an hour ago.
+    private String expiredToken() {
+        Instant past = Instant.now().minus(Duration.ofHours(2));
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(jwtProperties.issuer())
+                .audience(List.of(jwtProperties.audience()))
+                .subject(UUID.randomUUID().toString())
+                .issuedAt(past)
+                .expiresAt(past.plus(Duration.ofMinutes(15)))
+                .build();
+        JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(rsaKeys.keyId()).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
     @Test

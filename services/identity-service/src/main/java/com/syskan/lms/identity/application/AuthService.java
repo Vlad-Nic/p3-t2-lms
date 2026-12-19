@@ -61,7 +61,11 @@ public class AuthService {
             users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             // Two registrations with the same email at the same moment: the unique key decides.
-            throw emailTaken();
+            // Any other database error is NOT a duplicate email, so it goes on as a 500.
+            if (isDuplicateEmail(e)) {
+                throw emailTaken();
+            }
+            throw e;
         }
         log.info("Registered user id={}", user.getId());
         return UserResponse.from(user);
@@ -110,5 +114,11 @@ public class AuthService {
     private static IdentityException locked() {
         return new IdentityException(IdentityException.ACCOUNT_LOCKED,
                 "Too many failed logins. Try again in " + User.LOCK_DURATION.toMinutes() + " minutes");
+    }
+
+    // The unique key on users.email is named uk_users_email in V1__baseline.sql.
+    static boolean isDuplicateEmail(DataIntegrityViolationException e) {
+        String message = e.getMostSpecificCause().getMessage();
+        return message != null && message.contains("uk_users_email");
     }
 }

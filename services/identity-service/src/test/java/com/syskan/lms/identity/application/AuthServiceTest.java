@@ -92,6 +92,34 @@ class AuthServiceTest {
     }
 
     @Test
+    void otherDatabaseErrorsAreNotReportedAsADuplicateEmail() {
+        when(users.existsByEmail("ana@example.com")).thenReturn(false);
+        when(roles.findByName(RoleName.LEARNER)).thenReturn(Optional.of(LEARNER));
+        DataIntegrityViolationException other = new DataIntegrityViolationException("chk_users_status");
+        when(users.saveAndFlush(any(User.class))).thenThrow(other);
+
+        assertThatThrownBy(() -> service.register(new RegisterRequest("ana@example.com", "s3cret-pass", "Ana", "Lima")))
+                .isSameAs(other);
+    }
+
+    @Test
+    void onlyTheEmailUniqueKeyCountsAsADuplicateEmail() {
+        assertThat(AuthService.isDuplicateEmail(new DataIntegrityViolationException(
+                "Duplicate entry 'a@b.c' for key 'users.uk_users_email'"))).isTrue();
+        assertThat(AuthService.isDuplicateEmail(new DataIntegrityViolationException("fk_user_roles_user"))).isFalse();
+        assertThat(AuthService.isDuplicateEmail(new DataIntegrityViolationException(null))).isFalse();
+    }
+
+    @Test
+    void passwordMustFitInBcrypts72Bytes() {
+        // é is 2 bytes in UTF-8: 36 of them = 72 bytes (ok), 37 = 74 bytes (too long).
+        assertThat(new RegisterRequest("a@b.c", "é".repeat(36), "A", "L").isPasswordWithinBcryptLimit()).isTrue();
+        assertThat(new RegisterRequest("a@b.c", "é".repeat(37), "A", "L").isPasswordWithinBcryptLimit()).isFalse();
+        // A missing password is reported by @NotBlank, not here.
+        assertThat(new RegisterRequest("a@b.c", null, "A", "L").isPasswordWithinBcryptLimit()).isTrue();
+    }
+
+    @Test
     void registerFailsLoudlyIfTheLearnerRoleIsMissing() {
         when(users.existsByEmail("ana@example.com")).thenReturn(false);
         when(roles.findByName(RoleName.LEARNER)).thenReturn(Optional.empty());

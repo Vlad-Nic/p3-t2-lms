@@ -2,12 +2,9 @@ package com.syskan.lms.identity.api;
 
 import com.syskan.lms.identity.domain.IdentityException;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -75,9 +72,6 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ApiError> response(HttpServletRequest request, HttpStatus status, String code,
                                                      String message, List<ApiError.FieldError> fields) {
-        String trace = MDC.get("traceId");
-        ApiError body = new ApiError(Instant.now(), status.value(), code, message, request.getRequestURI(),
-                trace == null ? UUID.randomUUID().toString() : trace, fields);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).body(ApiError.of(request, status, code, message, fields));
     }
 }
