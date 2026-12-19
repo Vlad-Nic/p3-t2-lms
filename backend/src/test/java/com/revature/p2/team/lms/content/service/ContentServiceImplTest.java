@@ -42,7 +42,6 @@ import com.revature.p2.team.lms.content.repository.CourseModuleRepository;
 import com.revature.p2.team.lms.content.repository.LearnerProgressRepository;
 import com.revature.p2.team.lms.content.repository.LearningResourceRepository;
 import com.revature.p2.team.lms.content.repository.LessonRepository;
-import com.revature.p2.team.lms.content.service.ContentServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -335,6 +334,13 @@ class ContentServiceImplTest {
         assertEquals(started, result.getStartedAt());
         assertEquals(completed, result.getCompletedAt());
         assertEquals(ProgressStatus.COMPLETED, result.getStatus());
+    }
+
+    @Test
+    void findCourseIdForLesson_returnsTheCourseFromTheRepository() {
+        when(lessonRepository.findCourseIdByLessonId(LESSON_ID)).thenReturn(Optional.of(COURSE_ID));
+
+        assertEquals(Optional.of(COURSE_ID), service.findCourseIdForLesson(LESSON_ID));
     }
 
     // ------------------------------------------------------------------

@@ -1,10 +1,9 @@
 package com.revature.p2.team.lms.enrollment.service;
 
+import com.revature.p2.team.lms.content.service.ContentService;
 import com.revature.p2.team.lms.enrollment.enums.EnrollmentStatus;
 import com.revature.p2.team.lms.enrollment.model.Enrollment;
 import com.revature.p2.team.lms.enrollment.repository.EnrollmentRepository;
-import com.revature.p2.team.lms.content.service.ContentService;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

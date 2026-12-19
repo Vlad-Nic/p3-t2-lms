@@ -8,17 +8,10 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-  spring:
-   jpa:
+  jpa:
     open-in-view: false
     hibernate:
-     ddl-auto: validate
-    properties:
-     hibernate:
-      type:
-       preferred_uuid_jdbc_type: CHAR
-      jdbc:
-       time_zone: UTC
+      ddl-auto: validate
 
   flyway:
     enabled: true

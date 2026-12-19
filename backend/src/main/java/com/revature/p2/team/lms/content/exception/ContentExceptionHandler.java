@@ -1,22 +1,20 @@
 package com.revature.p2.team.lms.content.exception;
 
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
-
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import com.revature.p2.team.lms.content.controller.ContentController;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 
 @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = ContentController.class)
+@RestControllerAdvice(assignableTypes = com.revature.p2.team.lms.content.controller.ContentController.class)
 public class ContentExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -63,7 +61,7 @@ public class ContentExceptionHandler {
         body.put("error", message);
         return ResponseEntity.status(status).body(body);
     }
-
+    
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(
         MethodArgumentTypeMismatchException ex
