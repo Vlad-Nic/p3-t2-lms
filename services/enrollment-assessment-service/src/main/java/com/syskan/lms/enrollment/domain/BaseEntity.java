@@ -36,6 +36,12 @@ public abstract class BaseEntity {
         this.createdBy = Objects.requireNonNull(creatorId, "creatorId is required").toString();
     }
 
+    /** Allows a messaging record to share its ID with its event envelope. */
+    protected BaseEntity(UUID creatorId, UUID id) {
+        this(creatorId);
+        this.id = Objects.requireNonNull(id, "id is required");
+    }
+
     @PrePersist
     void onCreate() {
         createdAt = micros(Instant.now());
