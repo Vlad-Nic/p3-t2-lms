@@ -14,8 +14,11 @@ these contracts use American spelling (enrollment) to match the service.
 
 The HLD/LLD specifies 3 partitions in dev/stage, replication factor 1 in dev and
 3 in a real cluster, .DLT dead-letter topics, and three consumer retries before
-dead-letter handling. Topic provisioning and consumer retry handling are not
-implemented yet.
+dead-letter handling. The course-reply listener uses three retries after the
+initial delivery for transient failures, including database deadlocks. Invalid
+wire messages go directly to the DLT; the source offset advances after successful
+processing or acknowledged recovery. Provision the source and matching DLT
+partitions before enabling the listener.
 
 ## Standard envelope (schema version 1)
 
@@ -75,5 +78,6 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
   after rollback, never retry just the claim inside the failed transaction.
 - UUID columns use CHAR(36) and audit timestamps use UTC DATETIME(6).
 - Confirm compatibility with the remaining producer/consumer service owners
-  before runtime integration. The relay is implemented; listeners, saga state
-  and actual lifecycle event generation come later.
+  before runtime integration. The relay and course-reply listener infrastructure
+  are implemented. The listener remains disabled until a real saga handler is
+  present. Saga state, other listeners and actual lifecycle event generation come later.

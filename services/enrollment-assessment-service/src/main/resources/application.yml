@@ -35,6 +35,8 @@ spring:
       group-id: enrollment-assessment-service
       auto-offset-reset: earliest
       enable-auto-commit: false
+      properties:
+        "[allow.auto.create.topics]": false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     listener:
@@ -56,6 +58,10 @@ management:
 
 # Provisional local URLs; align these with the identity and course service owners.
 lms:
+  messaging:
+    # Enable only when a real saga handler and source/DLT topics are deployed.
+    course-replies-enabled: ${COURSE_REPLIES_ENABLED:false}
+    retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
   outbox:
     # Initial send plus three retries by default.
     max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}

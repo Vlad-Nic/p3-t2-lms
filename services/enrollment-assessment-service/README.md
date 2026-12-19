@@ -65,8 +65,32 @@ retries may reorder events; consumers must not assume global or strict
 business-event order.
 
 The test suite disables scheduling and exercises the publisher explicitly.
-Kafka listeners, dead-letter handling, real-broker integration tests and
-business workflow event generation follow in subsequent batches.
+## Kafka course-reply consumer
+
+The listener infrastructure handles MSG-001 CourseValidated and CourseRejected
+replies on `lms.saga.enrollment.replies`. It is intentionally disabled by
+default: set `COURSE_REPLIES_ENABLED=true` only after the saga implements
+CourseReplyHandler and the source and `.DLT` topics have been provisioned
+with matching partitions. Startup rejects enabling the listener without a
+handler. There is no placeholder business operation.
+
+A validated reply is claimed under the logical consumer name
+`enrollment-saga-replies` in the same database transaction as the handler,
+using system audit attribution (replies do not carry a user ID). Duplicate
+events are skipped. Exceptions roll back both the claim and the workflow;
+Kafka redelivery invokes a fresh transaction, including on MySQL deadlocks.
+Offsets are committed after successful processing (or acknowledged DLT recovery)
+using RECORD acknowledgment mode and disabled auto commit.
+
+The default error handler allows three retries after the initial delivery
+(`KAFKA_CONSUMER_RETRY_DELAY_MS`, default 1000 ms). Invalid wire messages
+go directly to the source topic's `.DLT`; exhausted retryable failures go
+there after retries. DLT publication requires broker acknowledgment. If it
+fails, the source offset must not advance. Do not assume exactly-once DLT
+delivery. The DLT is retained for investigation; no automatic replay is enabled.
+
+The real saga handler, other incoming event listeners and actual broker
+integration tests follow in subsequent batches.
 
 ## Baseline schema decisions
 
