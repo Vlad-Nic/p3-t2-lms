@@ -674,4 +674,30 @@ class ContentServiceImplTest {
 
         verify(lessonRepository).delete(existing);
     }
+    
+    @Test
+    void reorderModules_shouldReorderAndSaveAll() {
+        UUID id1 = UUID.randomUUID();
+        UUID id2 = UUID.randomUUID();
+
+        CourseModule m1 = new CourseModule(courseId, "M1", "D1", 1, createdBy);
+        CourseModule m2 = new CourseModule(courseId, "M2", "D2", 2, createdBy);
+        // Force IDs so we can build an ordered list that matches moduleMap.keySet()
+        org.springframework.test.util.ReflectionTestUtils.setField(m1, "id", id1);
+        org.springframework.test.util.ReflectionTestUtils.setField(m2, "id", id2);
+
+        when(courseModuleRepository.findAllByCourseIdOrderByPositionAsc(courseId))
+                .thenReturn(Arrays.asList(m1, m2));
+        when(courseModuleRepository.saveAll(anyList()))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        List<CourseModule> result = contentService.reorderModules(
+                courseId, Arrays.asList(id2, id1));
+
+        assertEquals(2, result.size());
+        // id2 now first -> position 1, id1 second -> position 2
+        assertEquals(1, m2.getPosition());
+        assertEquals(2, m1.getPosition());
+        verify(courseModuleRepository).saveAll(anyList());
+    }
 }
