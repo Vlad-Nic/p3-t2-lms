@@ -1,25 +1,26 @@
 spring:
   application:
     name: lms
+
   kafka:
-   bootstrap-servers: localhost:9092
-   producer:
-     key-serializer: org.apache.kafka.common.serialization.StringSerializer
-     value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-   consumer:
-     group-id: content-service
-     auto-offset-reset: earliest
-     key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-     value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-   properties:
-     spring.json.trusted.packages: "com.syskan.lms.content.domain.event"
-   admin:
-     auto-create: true
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:content-service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.syskan.lms.content.domain.event"
+    admin:
+      auto-create: true
 
   datasource:
-    url: "jdbc:mysql://localhost:3306/lms"
-    username: root
-    password: Meganium!2003
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/lms}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:Meganium!2003}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -51,10 +52,10 @@ lms:
       expiry: 1h
 
 app:
- kafka:
-   topics:
-     module-created: content.module.created
-     lesson-added: content.lesson.added
-     progress-updated: content.progress.updated
-     lesson-completed: content.lesson.completed
-     course-completed: content.course.completed
+  kafka:
+    topics:
+      module-created: ${APP_KAFKA_TOPIC_MODULE_CREATED:content.module.created}
+      lesson-added: ${APP_KAFKA_TOPIC_LESSON_ADDED:content.lesson.added}
+      progress-updated: ${APP_KAFKA_TOPIC_PROGRESS_UPDATED:content.progress.updated}
+      lesson-completed: ${APP_KAFKA_TOPIC_LESSON_COMPLETED:content.lesson.completed}
+      course-completed: ${APP_KAFKA_TOPIC_COURSE_COMPLETED:content.course.completed}
