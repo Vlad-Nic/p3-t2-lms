@@ -3,6 +3,7 @@ package com.syskan.lms.enrollment.security;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.security.oauth2.core.*;
@@ -10,6 +11,8 @@ import org.springframework.security.oauth2.jwt.*;
 
 /** Require the claims agreed in HLD section 4.9, in addition to standard signature and issuer checks. */
 public class JwtPolicy implements OAuth2TokenValidator<Jwt> {
+
+    private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "TRAINER", "LEARNER");
 
     public static OAuth2TokenValidator<Jwt> forIssuer(String issuer) {
 
@@ -21,7 +24,7 @@ public class JwtPolicy implements OAuth2TokenValidator<Jwt> {
 
         List<String> audiences = jwt.getAudience();
 
-        if (audiences == null || !audiences.contains("lms-api")) return invalid();
+        if (!List.of("lms-api").equals(audiences)) return invalid();
         if (jwt.getExpiresAt() == null || !jwt.getExpiresAt().isAfter(Instant.now())) return invalid();
         if (!"ACTIVE".equals(jwt.getClaims().get("status"))) return invalid();
 
@@ -29,6 +32,7 @@ public class JwtPolicy implements OAuth2TokenValidator<Jwt> {
 
         if (!(roles instanceof Collection<?> values) || values.isEmpty()) return invalid();
         if (!values.stream().allMatch(String.class::isInstance)) return invalid();
+        if (!values.stream().allMatch(ALLOWED_ROLES::contains)) return invalid();
 
         try {
 
