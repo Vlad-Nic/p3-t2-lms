@@ -36,11 +36,37 @@ $env:JWKS_URI = "http://localhost:8081/.well-known/jwks.json"
 Inside Docker Compose the default JWKS URI uses the identity-service DNS name.
 The issuer stays the same in both environments.
 
-The outbox publication attempt limit is configured with
-`OUTBOX_MAX_ATTEMPTS` (default 4: initial send plus three retries). Once
-exhausted, events are retained as FAILED for investigation and excluded from
-the pending-event scan. Runtime publishing and listener retries are not yet
-implemented.
+## Transactional outbox publisher
+
+The scheduled publisher is enabled by default. It scans due NEW events in
+bounded batches, locks each row in a separate database transaction, rechecks
+its eligibility, and waits for Kafka acknowledgment before marking it SENT.
+Configure the broker and ensure MSG-001 topics are provisioned before
+generating real events; local runs without Kafka can disable the relay.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| KAFKA_BOOTSTRAP_SERVERS | localhost:9092 | Kafka broker address |
+| OUTBOX_ENABLED | true | Enable scheduled publication |
+| OUTBOX_BATCH_SIZE | 20 | Maximum candidates per poll |
+| OUTBOX_POLL_DELAY_MS | 1000 | Delay between completed polls |
+| OUTBOX_RETRY_DELAY_MS | 5000 | Delay after a failed send |
+| OUTBOX_ACK_TIMEOUT_MS | 15000 | Maximum wait for the send future (after send returns) |
+| OUTBOX_MAX_ATTEMPTS | 4 | Initial send plus three retries |
+
+Kafka producer metadata/buffer blocking is bounded to 5 seconds, request
+timeout to 5 seconds, and delivery timeout to 10 seconds. Leave the outbox
+ack timeout above the producer delivery timeout for ordinary operation.
+Exhausted events are retained as FAILED for investigation and excluded from
+the pending-event scan. In normal operation a second publisher cannot send
+the same locked row concurrently; a crash or uncertain acknowledgment can
+still cause duplicate delivery. Consumer idempotence is required. Delayed
+retries may reorder events; consumers must not assume global or strict
+business-event order.
+
+The test suite disables scheduling and exercises the publisher explicitly.
+Kafka listeners, dead-letter handling, real-broker integration tests and
+business workflow event generation follow in subsequent batches.
 
 ## Baseline schema decisions
 
@@ -56,7 +82,7 @@ implemented.
   and assessment/question soft deletion to support existing Project 2
   behaviors. Question status DRAFT/APPROVED supports later AI review.
 - V2 adds outbox and processed_events; V3 adds the FAILED outbox status.
-  Saga state and runtime messaging integration follow in later migrations and batches.
+  Saga state and workflow messaging integration follow in later migrations and batches.
 - Never edit a merged migration; add a new numbered migration instead.
 
 The original backend/ and frontend/ are untouched.

@@ -14,8 +14,8 @@ these contracts use American spelling (enrollment) to match the service.
 
 The HLD/LLD specifies 3 partitions in dev/stage, replication factor 1 in dev and
 3 in a real cluster, .DLT dead-letter topics, and three consumer retries before
-dead-letter handling. Topic provisioning and runtime retry handling are not
-implemented in this batch.
+dead-letter handling. Topic provisioning and consumer retry handling are not
+implemented yet.
 
 ## Standard envelope (schema version 1)
 
@@ -61,7 +61,8 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
   serialized envelope, not just its nested payload object.
 - The business change and outbox insert must share a local database transaction.
 - The publisher must wait for broker acknowledgment before marking SENT; retries
-  may deliver a duplicate. Concurrent publishers require coordination.
+  may deliver a duplicate. The relay locks each event row and rechecks its
+  status and due time before sending. Delayed retries may reorder events.
 - Optional null payload fields are omitted; producers must supply all required
   contract fields, including the non-null UUID partition key.
 - An outbox event becomes FAILED after OUTBOX_MAX_ATTEMPTS failed publication
@@ -74,5 +75,5 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
   after rollback, never retry just the claim inside the failed transaction.
 - UUID columns use CHAR(36) and audit timestamps use UTC DATETIME(6).
 - Confirm compatibility with the remaining producer/consumer service owners
-  before runtime integration. Runtime publishers, listeners, saga state and
-  actual lifecycle event generation come later.
+  before runtime integration. The relay is implemented; listeners, saga state
+  and actual lifecycle event generation come later.
