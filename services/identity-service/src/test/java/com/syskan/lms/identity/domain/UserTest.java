@@ -46,16 +46,19 @@ class UserTest {
 
     @Test
     void requiredFieldsAreChecked() {
-        assertThatThrownBy(() -> new User(null, "hash", "Ana", "Lima", LEARNER))
+        assertThatThrownBy(() -> User.registerLearner(null, "hash", "Ana", "Lima", LEARNER))
                 .isInstanceOf(NullPointerException.class).hasMessage("email is required");
-        assertThatThrownBy(() -> new User("a@x.com", null, "Ana", "Lima", LEARNER))
+        assertThatThrownBy(() -> User.registerLearner("a@x.com", null, "Ana", "Lima", LEARNER))
                 .isInstanceOf(NullPointerException.class).hasMessage("passwordHash is required");
-        assertThatThrownBy(() -> new User("a@x.com", "hash", null, "Lima", LEARNER))
+        assertThatThrownBy(() -> User.registerLearner("a@x.com", "hash", null, "Lima", LEARNER))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("firstName is required");
-        assertThatThrownBy(() -> new User("a@x.com", "hash", "Ana", "  ", LEARNER))
+        assertThatThrownBy(() -> User.registerLearner("a@x.com", "hash", "Ana", "  ", LEARNER))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("lastName is required");
-        assertThatThrownBy(() -> new User("a@x.com", "hash", "Ana", "Lima", null))
-                .isInstanceOf(NullPointerException.class).hasMessage("firstRole is required");
+        assertThatThrownBy(() -> User.registerLearner("a@x.com", "hash", "Ana", "Lima", null))
+                .isInstanceOf(NullPointerException.class).hasMessage("learnerRole is required");
+        assertThatThrownBy(() -> User.registerLearner("a@x.com", "hash", "Ana", "Lima", ADMIN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Self-registration can only give the LEARNER role");
     }
 
     // ----- profile -----
@@ -256,6 +259,6 @@ class UserTest {
     }
 
     private static User learner() {
-        return new User(" Ana@Example.com ", "hash", " Ana ", " Lima ", LEARNER);
+        return User.registerLearner(" Ana@Example.com ", "hash", " Ana ", " Lima ", LEARNER);
     }
 }

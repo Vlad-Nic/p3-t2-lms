@@ -22,9 +22,23 @@
         <jacoco.version>0.8.14</jacoco.version>
     </properties>
 
-    <!-- PR 1 is the foundation: web (health), JPA, Flyway, MySQL, validation and tests.
-         Spring Security, RS256 tokens and JWKS come in PR 2. -->
+    <!-- PR 1: web (health), JPA, Flyway, MySQL, validation and tests.
+         PR 2: Spring Security + the OAuth2 JOSE/resource-server libraries (RS256 signing,
+         JWKS, and validating our own tokens on /users/me). The decoder is built by hand in
+         SecurityConfig, so no Boot resource-server auto-configuration is needed. -->
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -63,6 +77,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
