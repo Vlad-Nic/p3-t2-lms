@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -64,8 +65,10 @@ class MessagingPersistenceIntegrationTest extends MySqlTestBase {
         OutboxEvent due = append();
         OutboxEvent delayed = append();
         OutboxEvent sent = append();
+        OutboxEvent failed = append();
         Instant now = Instant.now();
-        delayed.recordFailure(now.plusSeconds(300));
+        delayed.recordFailure(now.plusSeconds(300), 4);
+        failed.recordFailure(now, 1);
         sent.markSent(now);
         em.flush();
         em.clear();
@@ -74,7 +77,11 @@ class MessagingPersistenceIntegrationTest extends MySqlTestBase {
                 OutboxStatus.NEW, now, PageRequest.of(0, 100)))
                 .extracting(OutboxEvent::getId)
                 .contains(due.getId())
-                .doesNotContain(delayed.getId(), sent.getId());
+                .doesNotContain(delayed.getId(), sent.getId(), failed.getId());
+        OutboxEvent failedReloaded = outbox.findById(failed.getId()).orElseThrow();
+        assertThat(failedReloaded.getStatus()).isEqualTo(OutboxStatus.FAILED);
+        assertThat(failedReloaded.getRetryCount()).isEqualTo(1);
+        assertThat(failedReloaded.getPublishedAt()).isNull();
         OutboxEvent reloaded = outbox.findById(delayed.getId()).orElseThrow();
         assertThat(reloaded.getRetryCount()).isEqualTo(1);
         assertThat(reloaded.getNextAttemptAt()).isAfter(now);
@@ -90,6 +97,36 @@ class MessagingPersistenceIntegrationTest extends MySqlTestBase {
                         "sagaId", UUID.randomUUID(), "courseId", UUID.randomUUID()));
         assertThat(event.getMessageKey()).isEqualTo(enrollmentId);
         assertThat(event.getTopic()).isEqualTo("lms.saga.enrollment.commands");
+    }
+
+    @Test
+    void writerOmitsOptionalNullFieldsWithoutMutatingInput() {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("enrollmentId", attempt);
+        payload.put("courseId", UUID.randomUUID());
+        payload.put("learnerId", learner);
+        payload.put("reason", null);
+        OutboxEvent saved = writer.append(learner, "ENROLLMENT", attempt,
+                MessagingEventType.ENROLLMENT_CONFIRMED, trace, payload);
+        UUID id = saved.getId();
+        em.flush();
+        em.clear();
+
+        var data = json.readTree(outbox.findById(id).orElseThrow().getPayload()).get("payload");
+        assertThat(data.has("reason")).isFalse();
+        assertThat(data.get("learnerId").asText()).isEqualTo(learner.toString());
+        assertThat(payload).containsKey("reason");
+        assertThat(payload.get("reason")).isNull();
+    }
+
+    @Test
+    void writerRejectsNullPartitionKey() {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("learnerId", null);
+        assertThatThrownBy(() -> writer.append(learner, "ASSESSMENT_ATTEMPT", attempt,
+                MessagingEventType.ASSESSMENT_GRADED, trace, payload))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("Missing partition key");
     }
 
     @Test

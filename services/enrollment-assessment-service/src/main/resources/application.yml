@@ -53,6 +53,9 @@ management:
 
 # Provisional local URLs; align these with the identity and course service owners.
 lms:
+  outbox:
+    # Initial send plus three retries by default.
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}
   security:
     issuer: ${JWT_ISSUER:lms-identity-service}
     jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}
