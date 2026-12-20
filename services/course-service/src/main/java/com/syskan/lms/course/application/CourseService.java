@@ -52,6 +52,20 @@ public class CourseService {
         return CourseResponse.from(findCourse(courseId));
     }
 
+    // Published courses are visible to any authenticated reader. Draft and archived courses
+    // are only visible to the assigned trainer or an admin (never to learners or other trainers).
+    @Transactional(readOnly = true)
+    public CourseResponse getCourse(CourseActor manager, UUID courseId) {
+        Course course = findCourse(courseId);
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            if (manager == null) {
+                throw new CourseAccessException("FORBIDDEN", "Only the assigned trainer or an admin can view this course");
+            }
+            manager.requireOwner(course.getTrainerId());
+        }
+        return CourseResponse.from(course);
+    }
+
     public CourseResponse publishCourse(CourseActor actor, UUID courseId) {
         Course course = ownedCourse(actor, courseId);
         course.publish(now());
