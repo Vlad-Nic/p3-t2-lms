@@ -28,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
@@ -364,6 +365,7 @@ class KafkaMessagingIntegrationTest extends MySqlTestBase {
     @TestConfiguration(proxyBeanMethods = false)
     static class HandlerConfiguration {
         @Bean
+        @Primary
         TestReplyHandler testReplyHandler(EnrollmentRepository enrollments) {
             return new TestReplyHandler(enrollments);
         }
