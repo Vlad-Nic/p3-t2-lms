@@ -268,3 +268,34 @@ Separate MySQL tests exercise the default deadline, timeout rollback/recovery,
 concurrent expiry and late replies without sleeping for 30 seconds.
 Test background workers are disabled except when explicitly driven, and test
 topics and rows are isolated from the running Compose stack.
+
+## Stage 7A — outgoing lifecycle events and enrollment eligibility
+
+- Every successfully graded attempt (pass or fail) appends an AssessmentGraded
+  event to the transactional outbox, keyed by learnerId. Validation failure
+  creates neither an attempt nor an event. The relay publishes after commit.
+  Submission locks the confirmed enrollment to serialize with completion.
+- V6 adds nullable completed_at without changing any merged migration.
+  Enrollment.complete is CONFIRMED-only and preserves decided_at.
+  EnrollmentLifecycleService.complete locks the enrollment and atomically
+  saves the transition and one EnrollmentCompleted outbox event.
+  Repeated, missing or non-confirmed enrollments are no-ops. The method is
+  an internal application operation, not an externally callable HTTP API.
+  Stage 7B must validate and correlate a trusted content completion message
+  before calling it. No automatic completion from a passing assessment.
+- Proposed M3 HTTP contract (confirm with M3 before integration):
+  GET /api/v1/courses/{courseId}/enrollments/me, LEARNER Bearer JWT,
+  200 {"enrolled":true} only for CONFIRMED or COMPLETED; false for other
+  statuses or no enrollment. The JWT subject, not an arbitrary learnerId
+  or forwarded header, determines the learner. Missing authentication is 401,
+  wrong role is 403, malformed course UUID is 400.
+  The existing gateway route already matches this path.
+- Verify MSG-001 payload agreement with notification/reporting and review owners.
+  Incoming content/course lifecycle listeners and actual cross-service completion
+  are Stage 7B; the existing enrollment rollout flags are unchanged.
+
+Run the focused tests and then the full gate with Java 25 and Docker Desktop:
+```powershell
+mvn "-Dtest=DomainRulesTest,EnrollmentLifecycleIntegrationTest,EnrollmentApiIntegrationTest,AssessmentCommitIntegrationTest" test
+mvn clean verify
+```

@@ -3,6 +3,7 @@ package com.syskan.lms.enrollment.application;
 import com.syskan.lms.enrollment.application.AssessmentDtos.*;
 import com.syskan.lms.enrollment.domain.*;
 import com.syskan.lms.enrollment.infrastructure.*;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -20,14 +21,14 @@ public class AssessmentSubmissionService {
     private final AssessmentAttemptRepository attempts;
     private final AssessmentJson json;
     private final QuestionRules rules;
+    private final OutboxWriter outbox;
 
     private static final Set<EnrollmentStatus> VIEW_STATUSES = Set.of(EnrollmentStatus.CONFIRMED,
             EnrollmentStatus.COMPLETED);
-    private static final Set<EnrollmentStatus> SUBMIT_STATUSES = Set.of(EnrollmentStatus.CONFIRMED);
 
     public AssessmentSubmissionService(AssessmentService assessments, QuestionRepository questions,
             EnrollmentRepository enrollments, AssessmentAttemptRepository attempts,
-            AssessmentJson json, QuestionRules rules) {
+            AssessmentJson json, QuestionRules rules, OutboxWriter outbox) {
 
         this.assessments = assessments;
         this.questions = questions;
@@ -35,6 +36,7 @@ public class AssessmentSubmissionService {
         this.attempts = attempts;
         this.json = json;
         this.rules = rules;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +68,11 @@ public class AssessmentSubmissionService {
         Assessment a = assessments.entity(assessmentId);
         requirePublished(a);
 
-        Enrollment enrollment = eligibleEnrollment(learnerId, a.getCourseId(), SUBMIT_STATUSES);
+        // Serialize submission against the completion transition for the same enrollment.
+        Enrollment enrollment = enrollments.findByLearnerCourseStatusForUpdate(
+                learnerId, a.getCourseId(), EnrollmentStatus.CONFIRMED)
+                .orElseThrow(() -> new AssessmentProblem(ENROLLMENT_REQUIRED,
+                        "Confirmed enrollment required to submit"));
         List<Question> active = questions.findByAssessmentIdAndActiveTrueOrderByPositionAsc(assessmentId);
 
         // Revalidate stored questions before grading, protecting against inconsistent
@@ -120,6 +126,17 @@ public class AssessmentSubmissionService {
                         json.write(graded),
                         Instant.now()));
 
+        String traceId = MDC.get("traceId");
+        if (traceId == null || traceId.isBlank()) {
+            traceId = UUID.randomUUID().toString().replace("-", "");
+        }
+        outbox.append(learnerId, "AssessmentAttempt", saved.getId(),
+                MessagingEventType.ASSESSMENT_GRADED, traceId,
+                Map.of("attemptId", saved.getId(), "assessmentId", a.getId(),
+                        "enrollmentId", enrollment.getId(), "learnerId", learnerId,
+                        "courseId", a.getCourseId(), "score", saved.getScore(),
+                        "maxScore", saved.getMaxScore(), "passed", saved.isPassed()));
+
         return response(saved);
     }
 
@@ -162,9 +179,7 @@ public class AssessmentSubmissionService {
                         learnerId, courseId, allowed)
                 .orElseThrow(() -> new AssessmentProblem(
                         ENROLLMENT_REQUIRED,
-                        allowed.equals(SUBMIT_STATUSES)
-                                ? "Confirmed enrollment required to submit"
-                                : "Confirmed or completed enrollment required to view"));
+                        "Confirmed or completed enrollment required to view"));
     }
 
     private Map<UUID, List<UUID>> index(SubmissionRequest request) {

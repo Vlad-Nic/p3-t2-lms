@@ -88,3 +88,19 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
   the reply handler applies the deadline even if the worker has not polled.
   The original request trace ID is retained for timeout outcomes. Actual
   course-service command/reply integration and other listeners remain pending.
+
+## Stage 7A producer implementation
+
+AssessmentGraded is queued inside the attempt transaction, once per accepted
+submission regardless of pass/fail. Aggregate type AssessmentAttempt, aggregate
+ID attemptId; partition key learnerId. EnrollmentCompleted is queued inside
+the locked CONFIRMED-to-COMPLETED transaction. Aggregate type Enrollment,
+aggregate ID enrollmentId; partition key learnerId; completedAt is the UTC
+microsecond completion time persisted with the enrollment. Repeated completion
+calls cannot enqueue a second event for that enrollment. Relay delivery remains
+at-least-once, so consumers still deduplicate by eventId.
+
+Stage 7B will connect validated incoming completion signals and course archival
+events. This batch does not expose a completion mutation endpoint or complete
+enrollments solely because an assessment passed. Confirm the payload with
+Module 5 and Module 6 before enabling their consumers.

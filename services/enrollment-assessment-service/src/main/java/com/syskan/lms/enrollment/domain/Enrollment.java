@@ -33,6 +33,9 @@ public class Enrollment extends BaseEntity {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     // live_slot is calculated by MySQL; it is intentionally not mapped or written.
     protected Enrollment() {}
 
@@ -57,6 +60,16 @@ public class Enrollment extends BaseEntity {
         decidedAt = decisionTime;
         status = EnrollmentStatus.REJECTED;
     }
+
+    public void complete(Instant time) {
+        if (status != EnrollmentStatus.CONFIRMED) {
+            throw new IllegalStateException("Only a confirmed enrollment may be completed");
+        }
+        completedAt = micros(time);
+        status = EnrollmentStatus.COMPLETED;
+    }
+
+    public Instant getCompletedAt() { return completedAt; }
 
     private void requirePending() {
         if (status != EnrollmentStatus.PENDING) {
