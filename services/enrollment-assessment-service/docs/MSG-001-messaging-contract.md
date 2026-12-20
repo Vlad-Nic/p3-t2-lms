@@ -79,5 +79,7 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
 - UUID columns use CHAR(36) and audit timestamps use UTC DATETIME(6).
 - Confirm compatibility with the remaining producer/consumer service owners
   before runtime integration. The relay and course-reply listener infrastructure
-  are implemented. The listener remains disabled until a real saga handler is
-  present. Saga state, other listeners and actual lifecycle event generation come later.
+  are implemented. Stage 6B implements the real saga handler, saga state, and request/decision
+  events. The listener and HTTP enrollment creation remain disabled by default
+  until rollout prerequisites are ready. Timeout handling and other listeners
+  follow in later batches.

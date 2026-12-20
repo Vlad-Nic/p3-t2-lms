@@ -27,7 +27,7 @@ spring:
               order: 30
               uri: ${services.enrollment-assessment}
               predicates:
-                - Path=/api/v1/courses/*/assessments/**,/api/v1/courses/*/learner-assessments/**,/api/v1/assessments/**,/api/v1/attempts/**,/api/v1/questions/**,/api/v1/learner-assessments/**
+                - Path=/api/v1/courses/*/enrollments/**,/api/v1/courses/*/assessments/**,/api/v1/courses/*/learner-assessments/**,/api/v1/assessments/**,/api/v1/attempts/**,/api/v1/questions/**,/api/v1/learner-assessments/**
             - id: review
               order: 40
               uri: ${services.review}
@@ -38,7 +38,7 @@ spring:
               uri: ${services.notification-reporting}
               predicates:
                 - Path=/api/v1/notifications/**,/api/v1/admin/reports/**
-            # Enrollments (create/list) belong to enrollment-assessment; after review's /enrollments/*/review(s).
+            # Enrollment history/status belong to enrollment-assessment; after review's /enrollments/*/review(s).
             - id: enrollment
               order: 60
               uri: ${services.enrollment-assessment}
