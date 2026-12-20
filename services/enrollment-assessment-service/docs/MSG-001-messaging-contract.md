@@ -79,5 +79,12 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
 - UUID columns use CHAR(36) and audit timestamps use UTC DATETIME(6).
 - Confirm compatibility with the remaining producer/consumer service owners
   before runtime integration. The relay and course-reply listener infrastructure
-  are implemented. The listener remains disabled until a real saga handler is
-  present. Saga state, other listeners and actual lifecycle event generation come later.
+  are implemented. Stage 6B implements the real saga handler, saga state, and request/decision
+  events. The listener and HTTP enrollment creation remain disabled by default
+  until rollout prerequisites are ready. Stage 6C adds a persisted validation
+  deadline (30 seconds by default). Expiry atomically records enrollment
+  REJECTED, saga FAILED and an EnrollmentRejected outbox event with reason
+  VALIDATION_TIMEOUT. Late replies are ignored after the terminal decision;
+  the reply handler applies the deadline even if the worker has not polled.
+  The original request trace ID is retained for timeout outcomes. Actual
+  course-service command/reply integration and other listeners remain pending.

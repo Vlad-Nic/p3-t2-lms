@@ -26,7 +26,7 @@ public class CourseReplyListener {
         }
     }
 
-    // The real saga handler arrives in the next PR; no placeholder may acknowledge real replies.
+    // Keep disabled until the reply topics and course producer are ready.
     @KafkaListener(id = "enrollment-course-replies", topics = CourseReplyDecoder.TOPIC,
             groupId = "${spring.kafka.consumer.group-id}",
             autoStartup = "${lms.messaging.course-replies-enabled}")

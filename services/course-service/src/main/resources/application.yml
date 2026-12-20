@@ -21,3 +21,10 @@ spring:
       # Flyway owns the tables. Hibernate only CHECKS that the Java classes match them,
       # and the app refuses to start if they don't.
       ddl-auto: validate
+
+# Read public JWT verification settings from Docker Compose/environment, never signing secrets.
+lms:
+  security:
+    issuer: ${JWT_ISSUER:lms-identity-service}
+    audience: ${JWT_AUDIENCE:lms-api}
+    jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}

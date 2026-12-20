@@ -7,10 +7,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.context.annotation.RequestScope;
 import org.springframework.stereotype.Component;
 
-// Enable ONLY behind an isolated gateway that validates tokens and replaces both identity headers.
+// Prefer the service-validated JWT; the optional header fallback is only for trusted test setups.
 @Component
 @RequestScope
 public class GatewayUser {
@@ -18,9 +22,22 @@ public class GatewayUser {
     private final List<String> roles;
 
     public GatewayUser(HttpServletRequest request, @Value("${course.trust-gateway:false}") boolean trusted) {
-        user = trusted ? request.getHeader("X-User-Id") : null;
-        String values = request.getHeader("X-User-Roles");
-        roles = values == null ? List.of() : Arrays.stream(values.split(",")).map(String::strip).toList();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwtAuthentication) {
+            // The validated JWT is authoritative. Gateway headers cannot replace its identity or roles.
+            user = jwtAuthentication.getToken().getSubject();
+            roles = jwtAuthentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .filter(authority -> authority.startsWith("ROLE_"))
+                    .map(authority -> authority.substring("ROLE_".length()))
+                    .toList();
+        } else {
+            // Preserve the isolated gateway-header path for existing tests; production defaults to false.
+            user = trusted ? request.getHeader("X-User-Id") : null;
+            String values = request.getHeader("X-User-Roles");
+            roles = values == null ? List.of()
+                    : Arrays.stream(values.split(",")).map(String::strip).toList();
+        }
     }
 
     private UUID identity() {
@@ -36,6 +53,16 @@ public class GatewayUser {
         } else {
             writer();
         }
+    }
+
+    // Returns a CourseActor for trainers/admins who may view their own or any drafts,
+    // or null for a learner-only caller who may only view published courses.
+    public CourseActor reader() {
+        if (roles.contains("ADMIN") || roles.contains("TRAINER")) {
+            return writer();
+        }
+        requireReader();
+        return null;
     }
 
     public CourseActor writer() {
