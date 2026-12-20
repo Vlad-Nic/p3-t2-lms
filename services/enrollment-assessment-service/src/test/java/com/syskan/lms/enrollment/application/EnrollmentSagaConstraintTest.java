@@ -33,7 +33,7 @@ class EnrollmentSagaConstraintTest {
         var enrollments = mock(EnrollmentRepository.class);
         var sagas = mock(EnrollmentSagaRepository.class);
         var writer = mock(OutboxWriter.class);
-        var service = new EnrollmentSagaService(enrollments, sagas, writer);
+        var service = new EnrollmentSagaService(enrollments, sagas, writer, 30000);
         UUID learner = UUID.randomUUID(), course = UUID.randomUUID();
         var constraint = mock(ConstraintViolationException.class);
         var failure = new DataIntegrityViolationException("constraint", constraint);

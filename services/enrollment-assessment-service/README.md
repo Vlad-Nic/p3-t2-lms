@@ -126,12 +126,12 @@ unchanged 95% line and branch coverage gates.
   and assessment/question soft deletion to support existing Project 2
   behaviors. Question status DRAFT/APPROVED supports later AI review.
 - V2 adds outbox and processed_events; V3 adds the FAILED outbox status.
-  V4 adds saga_state and the enrollment request/reply workflow.
+  V4 adds saga_state and the enrollment request/reply workflow; V5 adds durable validation deadlines and FAILED timeout status.
 - Never edit a merged migration; add a new numbered migration instead.
 
 The original backend/ and frontend/ are untouched.
 
-## Enrollment saga (Stage 6B)
+## Enrollment saga (Stages 6B–6C)
 
 The API uses American spelling and UUID strings, matching MSG-001 and the gateway.
 There is no learner ID in the request: it comes from the verified JWT subject.
@@ -182,7 +182,7 @@ original learner as audit creator (the system claim still uses system).
 **Rollout:** Enrollment creation is deliberately disabled by default
 (`ENROLLMENT_REQUESTS_ENABLED=false`, returns 503), while read endpoints are
 available. Do not enable real requests until the gateway route, course consumer,
-reply listener and Stage 6C timeout/recovery are deployed. For an isolated dev
+reply listener and the timeout worker are deployed. For an isolated dev
 test only, after provisioning topics and arranging a course responder, enable
 both `COURSE_REPLIES_ENABLED=true` and `ENROLLMENT_REQUESTS_ENABLED=true`.
 Compose must pass environment variables to the service; merely adding variables
@@ -198,5 +198,73 @@ mvn clean verify
 
 The full build retains the existing 95% coverage gates. The broker infrastructure
 test uses its original isolated handler; the real saga workflow is tested through
-the transaction processor with simulated messages. Real cross-service validation
-and 30-second timeout handling are deferred to Stage 6C.
+the transaction processor with simulated messages. Stage 6C also adds a real
+broker contract test using the production outbox and reply listener, with an
+explicitly simulated course responder. Actual cross-service validation remains
+pending until Module 2 implements its consumer and reply producer.
+
+## Saga timeouts and recovery (Stage 6C)
+
+V5 extends the existing saga_state table without changing previous migrations.
+Each new saga stores a deadline (request time plus the configured timeout) and
+its original request trace ID. Existing rows are backfilled using created_at
+plus 30 seconds and the saga ID without hyphens as a stable fallback trace ID.
+The default deadline is 30 seconds; changing the configuration only affects
+new requests. The timeout budget starts when the request begins, including
+time awaiting outbox publication, not when Kafka acknowledges the command.
+
+| Environment variable | Default | Meaning |
+| --- | --- | --- |
+| SAGA_VALIDATION_TIMEOUT_MS | 30000 | Time allowed for a new enrollment |
+| SAGA_TIMEOUT_ENABLED | true | Run the expiry worker (keep enabled when requests are enabled) |
+| SAGA_TIMEOUT_BATCH_SIZE | 20 | Maximum candidates per poll |
+| SAGA_TIMEOUT_POLL_DELAY_MS | 1000 | Delay between completed polls |
+
+The scheduled worker scans only due VALIDATING sagas, in bounded batches.
+Each expiration uses an independent transaction, acquires the same saga row
+lock as the reply handler, and rechecks the deadline and status after locking.
+On expiry, the transaction records enrollment REJECTED, saga FAILED, and
+queues one EnrollmentRejected event with reason VALIDATION_TIMEOUT and the
+original request trace. The MySQL live enrollment slot is released so a learner
+can retry. The reply handler enforces the same deadline independently of the
+worker: a valid reply processed at or after the deadline triggers the same
+timeout transaction. First committed terminal decision wins, including across
+replicas; later correlated replies cannot reopen or change it.
+
+If a timeout transaction fails, it rolls back all three changes and is picked
+up again on the next poll. One failed candidate does not roll back other
+candidates. A persistently failing row needs investigation; monitor warning
+logs and FAILED/overdue sagas. The polling interval is not a strict completion
+SLA; database outages, backlog, scheduler delay and lock contention can delay
+expiry. Two scheduler threads prevent a slow outbox polling batch from
+directly blocking the timeout task. No Kafka call is made inside an expiry
+transaction; the existing relay handles delivery and retry independently.
+Previously queued ValidateCourse commands may still be delivered after expiry;
+course validation must be read-only, and their late replies are ignored.
+No automatic replay of FAILED outbox events or expired sagas is introduced.
+
+Enrollments remain disabled in regular Compose runs until Module 2 delivers
+the real responder and the team elects to enable both rollout flags. For an
+isolated timeout-only demo, the platform owner can temporarily pass
+ENROLLMENT_REQUESTS_ENABLED=true while COURSE_REPLIES_ENABLED=false and leave
+the timeout worker enabled; POST should return 202 then GET should report
+REJECTED/VALIDATION_TIMEOUT after the deadline. This is not a successful
+enrollment demo. Do not enable normal enrollment traffic until confirmation
+through actual course-service replies is verified. No admin-wide list API
+is added; GET /enrollments stays learner-only.
+
+Tests (Docker Desktop required):
+
+```powershell
+mvn "-Dtest=SagaTimeoutIntegrationTest,SagaTimeoutWorkerTest,EnrollmentSagaTest,EnrollmentSagaKafkaIntegrationTest" test
+mvn clean verify
+```
+
+The Testcontainers broker test publishes the real ValidateCourse command,
+reads its payload as a synthetic course responder, sends validated/rejected
+replies to Kafka, and checks real listener processing and outcome publication.
+It uses a longer test-only deadline to avoid slow Docker false timeouts.
+Separate MySQL tests exercise the default deadline, timeout rollback/recovery,
+concurrent expiry and late replies without sleeping for 30 seconds.
+Test background workers are disabled except when explicitly driven, and test
+topics and rows are isolated from the running Compose stack.
