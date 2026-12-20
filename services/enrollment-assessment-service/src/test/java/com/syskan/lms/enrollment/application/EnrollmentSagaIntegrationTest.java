@@ -147,7 +147,7 @@ class EnrollmentSagaIntegrationTest extends MySqlTestBase {
     }
 
     @Test
-    void outboxFailureRollsBackRequestAndSaga() {
+    void invalidTraceRollsBackRequestAndSaga() {
         assertThatThrownBy(() -> service.request(learner, course, null)).isInstanceOf(NullPointerException.class);
         assertThat(enrollments.findByLearnerIdOrderByRequestedAtDesc(learner)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM saga_state WHERE created_by = ?", Long.class,

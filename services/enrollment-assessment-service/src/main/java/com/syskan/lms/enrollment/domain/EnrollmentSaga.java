@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -23,11 +24,22 @@ public class EnrollmentSaga extends BaseEntity {
     @Column(nullable = false, updatable = false, length = 30)
     private String step = "VALIDATE_COURSE";
 
+    @Column(name = "deadline_at", nullable = false, updatable = false)
+    private Instant deadlineAt;
+
+    @Column(name = "trace_id", nullable = false, updatable = false, length = 255)
+    private String traceId;
+
     protected EnrollmentSaga() {}
 
-    public EnrollmentSaga(UUID learnerId, UUID enrollmentId) {
+    public EnrollmentSaga(UUID learnerId, UUID enrollmentId, Instant deadlineAt, String traceId) {
         super(learnerId);
         this.enrollmentId = Objects.requireNonNull(enrollmentId, "enrollmentId is required");
+        this.deadlineAt = micros(deadlineAt);
+        this.traceId = Objects.requireNonNull(traceId, "traceId is required");
+        if (traceId.isBlank() || traceId.length() > 255) {
+            throw new IllegalArgumentException("traceId must be nonblank and at most 255 characters");
+        }
     }
 
     public void complete() {
@@ -39,6 +51,18 @@ public class EnrollmentSaga extends BaseEntity {
         requireValidating();
         status = SagaStatus.COMPENSATED;
     }
+
+    public void fail() {
+        requireValidating();
+        status = SagaStatus.FAILED;
+    }
+
+    public boolean deadlineReached(Instant now) {
+        return !deadlineAt.isAfter(now);
+    }
+
+    public Instant getDeadlineAt() { return deadlineAt; }
+    public String getTraceId() { return traceId; }
 
     private void requireValidating() {
         if (status != SagaStatus.VALIDATING) {

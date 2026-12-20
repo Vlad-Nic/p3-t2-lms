@@ -81,5 +81,10 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
   before runtime integration. The relay and course-reply listener infrastructure
   are implemented. Stage 6B implements the real saga handler, saga state, and request/decision
   events. The listener and HTTP enrollment creation remain disabled by default
-  until rollout prerequisites are ready. Timeout handling and other listeners
-  follow in later batches.
+  until rollout prerequisites are ready. Stage 6C adds a persisted validation
+  deadline (30 seconds by default). Expiry atomically records enrollment
+  REJECTED, saga FAILED and an EnrollmentRejected outbox event with reason
+  VALIDATION_TIMEOUT. Late replies are ignored after the terminal decision;
+  the reply handler applies the deadline even if the worker has not polled.
+  The original request trace ID is retained for timeout outcomes. Actual
+  course-service command/reply integration and other listeners remain pending.
