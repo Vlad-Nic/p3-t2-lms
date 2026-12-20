@@ -19,6 +19,8 @@ import com.syskan.lms.content.domain.ProgressStatus;
 import com.syskan.lms.content.domain.ResourceType;
 import com.syskan.lms.content.infrastructure.EnrollmentClient;
 import com.syskan.lms.content.service.ContentService;
+import com.syskan.lms.content.common.exception.GlobalExceptionHandler;
+import com.syskan.lms.content.common.exception.ResourceNotFoundException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,7 +90,10 @@ class ContentControllerTest {
         ContentController controller = new ContentController(contentService, enrollmentClient);
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(objectMapper))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .setMessageConverters(
+                        new MappingJackson2HttpMessageConverter(objectMapper)
+                )
                 .setValidator(validator)
                 .build();
 
@@ -190,6 +195,32 @@ class ContentControllerTest {
         verify(contentService).getCourseContent(courseId);
 
     }
+    
+
+@Test
+void updateModule_shouldReturn404WhenModuleDoesNotExist() throws Exception {
+
+    String errorMessage = "Module not found: " + moduleId;
+
+    when(contentService.updateModule(moduleId, "NewT", "NewD"))
+            .thenThrow(new ResourceNotFoundException(errorMessage));
+
+    UpdateModuleRequest request = new UpdateModuleRequest();
+    request.setTitle("NewT");
+    request.setDescription("NewD");
+
+    mockMvc.perform(put("/api/v1/modules/{moduleId}", moduleId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(toJson(request)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.error").value("Not Found"))
+            .andExpect(jsonPath("$.message").value(errorMessage))
+            .andExpect(jsonPath("$.timestamp").exists());
+
+    verify(contentService).updateModule(moduleId, "NewT", "NewD");
+}
+
 
     // --------------------------------------------------
     // 2. POST /courses/{courseId}/modules
