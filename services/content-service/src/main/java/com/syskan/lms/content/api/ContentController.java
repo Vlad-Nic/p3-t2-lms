@@ -14,6 +14,7 @@ import com.syskan.lms.content.common.dto.CourseProgressResponse;
 import com.syskan.lms.content.common.dto.CreateLessonRequest;
 import com.syskan.lms.content.common.dto.CreateModuleRequest;
 import com.syskan.lms.content.common.dto.CreateResourceRequest;
+import com.syskan.lms.content.common.dto.LessonContentResponse;
 import com.syskan.lms.content.common.dto.LessonResponse;
 import com.syskan.lms.content.common.dto.ModuleResponse;
 import com.syskan.lms.content.common.dto.ProgressRequest;
@@ -326,6 +327,15 @@ public class ContentController {
         contentService.deleteLesson(lessonId);
 
         return ResponseEntity.noContent().build();
+    }
+    
+    @GetMapping("/internal/lessons/{lessonId}/content")
+    public ResponseEntity<LessonContentResponse> getLessonContent(
+        @PathVariable UUID lessonId
+    ) {
+        return ResponseEntity.ok(
+            contentService.getLessonContent(lessonId)
+        );
     }
 }
 
