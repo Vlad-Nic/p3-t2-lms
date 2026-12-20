@@ -104,3 +104,34 @@ Stage 7B will connect validated incoming completion signals and course archival
 events. This batch does not expose a completion mutation endpoint or complete
 enrollments solely because an assessment passed. Confirm the payload with
 Module 5 and Module 6 before enabling their consumers.
+
+## Stage 7B incoming contracts and rollout (producer confirmation required)
+
+| Topic | Key | Message | Consumer |
+| --- | --- | --- | --- |
+| content.course.completed | learnerId | Current flat CourseCompletedEvent: learnerId, courseId, occurredAt (ISO instant or epoch seconds with fractional nanos) | Enrollment |
+| lms.course.events | courseId | Proposed MSG-001 v1 CourseArchived / CoursePublished with payload.courseId | Enrollment |
+
+M3's flat event does not have an eventId or traceId. The consumer derives a
+namespaced stable UUID from learnerId, courseId and normalized occurredAt
+and a fallback traceId. Confirm transactional/post-commit event publication
+with M3 before enabling. A follow-up versioned envelope and enrollmentId
+would provide stronger correlation; do not switch message format without
+coordination. Both listeners reuse existing processed_events, transaction
+boundaries, retries and source-topic .DLT routing.
+
+Proposed M2 archive example:
+```json
+{
+  "eventId":"c35e0d95-b5c5-4e2d-9941-328b34f4c84d",
+  "eventType":"CourseArchived",
+  "schemaVersion":1,
+  "occurredAt":"2026-12-20T12:00:00Z",
+  "traceId":"4bf92f3577b34da6a3ce929d0e0e4736",
+  "payload":{"courseId":"89af736b-1d66-4576-bf80-8825a9575431"}
+}
+```
+Archive is terminal; preserve confirmed and completed enrollments, reject
+pending and new requests. Already-expired pending sagas retain timeout semantics.
+CoursePublished is not an unarchive event. Both listeners remain disabled
+until producers and matching-partition topics/DLTs are ready.

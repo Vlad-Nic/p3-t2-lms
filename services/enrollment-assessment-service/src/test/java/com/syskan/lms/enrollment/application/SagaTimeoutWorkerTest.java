@@ -55,7 +55,7 @@ class SagaTimeoutWorkerTest {
     void rejectsInvalidBatchAndTimeoutConfiguration() {
         assertThatThrownBy(() -> new SagaTimeoutWorker(sagas, service, true, 0))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new EnrollmentSagaService(null, sagas, null, 0))
+        assertThatThrownBy(() -> new EnrollmentSagaService(null, sagas, null, null, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
