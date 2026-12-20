@@ -52,6 +52,10 @@ Never commit the `.pem` file.
 | GET | `/api/v1/users/me` | Bearer token | 200 own user; 401 no/bad token; 404 `USER_NOT_FOUND` |
 | GET | `/.well-known/jwks.json` | public | Public signing key(s) for the gateway and services |
 
+Dev seed (local Docker only): with `DEV_SEED_ENABLED=true` and `DEV_SEED_PASSWORD` set, the
+service creates 4 demo users with fixed ids (admin, 2 trainers, 1 learner). The ids are listed in
+`infra/README.md` and `DevSeedRunner`. It is off by default.
+
 Token contract (claims, kid, JWKS caching): see `docs/adr/0002-identity-token-contract.md`.
 Errors all use the same body: `timestamp, status, code, message, path, traceId, fieldErrors`.
 

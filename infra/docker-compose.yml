@@ -83,6 +83,9 @@ services:
       DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
       # Empty = random key at every start (tokens die on restart). See .env.example.
       JWT_PRIVATE_KEY_LOCATION: ${JWT_PRIVATE_KEY_LOCATION:-}
+      # DEV ONLY: 4 demo users with fixed ids (admin, 2 trainers, 1 learner). See infra/README.md.
+      DEV_SEED_ENABLED: "true"
+      DEV_SEED_PASSWORD: ${DEV_SEED_PASSWORD:?set it in infra/.env}
     volumes:
       - ./secrets:/run/secrets:ro
 
