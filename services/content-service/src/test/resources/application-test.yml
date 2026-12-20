@@ -1,0 +1,3 @@
+clients:
+enrollment-service:
+  base-url: http://localhost:8081

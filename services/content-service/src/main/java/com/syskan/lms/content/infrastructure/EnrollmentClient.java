@@ -6,4 +6,5 @@ public interface EnrollmentClient {
 
     void synchronizeCompletion(UUID learnerId, UUID courseId);
 
+    boolean isEnrolled(UUID learnerId, UUID courseId, String bearerToken);
 }

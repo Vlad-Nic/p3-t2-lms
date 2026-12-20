@@ -29,6 +29,8 @@ import com.syskan.lms.content.domain.LearningResource;
 import com.syskan.lms.content.domain.Lesson;
 import com.syskan.lms.content.infrastructure.EnrollmentClient;
 import com.syskan.lms.content.service.ContentService;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import com.syskan.lms.content.security.ContentAccess;
 
 import java.util.List;
 import java.util.UUID;
@@ -40,15 +42,19 @@ public class ContentController {
 
     private final ContentService contentService;
     private final EnrollmentClient enrollmentClient;
+    private final ContentAccess contentAccess;
+
 
     // Constructor injection
     public ContentController(
-    	    ContentService contentService,
-    	    EnrollmentClient enrollmentClient
-    	) {
-    	    this.contentService = contentService;
-    	    this.enrollmentClient = enrollmentClient;
-    	}
+            ContentService contentService,
+            EnrollmentClient enrollmentClient,
+            ContentAccess contentAccess
+    ) {
+        this.contentService = contentService;
+        this.enrollmentClient = enrollmentClient;
+        this.contentAccess = contentAccess;
+    }
 
     // --------------------------------------------------
     // 1. GET COURSE CONTENT
@@ -70,8 +76,10 @@ public class ContentController {
     @PostMapping("/courses/{courseId}/modules")
     public ResponseEntity<ModuleResponse> createModule(
         @PathVariable UUID courseId,
-        @Valid @RequestBody CreateModuleRequest request
+        @Valid @RequestBody CreateModuleRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireCourseManager(courseId, auth);
 
         CourseModule module = contentService.createModule(
             courseId,
@@ -91,8 +99,10 @@ public class ContentController {
     @PutMapping("/courses/{courseId}/modules/reorder")
     public ResponseEntity<List<ModuleResponse>> reorderModules(
         @PathVariable UUID courseId,
-        @Valid @RequestBody ReorderModulesRequest request
+        @Valid @RequestBody ReorderModulesRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireCourseManager(courseId, auth);
 
         List<CourseModule> modules = contentService.reorderModules(courseId, request.getOrderedModuleIds());
 
@@ -111,8 +121,10 @@ public class ContentController {
     @PostMapping("/modules/{moduleId}/lessons")
     public ResponseEntity<LessonResponse> addLesson(
         @PathVariable UUID moduleId,
-        @Valid @RequestBody CreateLessonRequest request
+        @Valid @RequestBody CreateLessonRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireModuleManager(moduleId, auth);
 
         Lesson lesson = contentService.addLesson(
             moduleId,
@@ -129,8 +141,10 @@ public class ContentController {
     @PostMapping("/lessons/{lessonId}/resources")
     public ResponseEntity<ResourceResponse> addResource(
         @PathVariable UUID lessonId,
-        @Valid @RequestBody CreateResourceRequest request
+        @Valid @RequestBody CreateResourceRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireLessonManager(lessonId, auth);
 
         LearningResource resource = contentService.addResource(
             lessonId,
@@ -155,8 +169,10 @@ public class ContentController {
     public ResponseEntity<ProgressResponse> updateProgress(
         @PathVariable UUID learnerId,
         @PathVariable UUID lessonId,
-        @Valid @RequestBody ProgressRequest request
+        @Valid @RequestBody ProgressRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireLearnerSelfOrAdmin(learnerId, auth);
 
         LearnerProgress progress = contentService.updateProgress(learnerId, lessonId, request.getProgressPercent());
         synchronizeEnrollmentCompletion(learnerId, lessonId);
@@ -172,8 +188,10 @@ public class ContentController {
     @PostMapping("/learners/{learnerId}/lessons/{lessonId}/complete")
     public ResponseEntity<ProgressResponse> markComplete(
         @PathVariable UUID learnerId,
-        @PathVariable UUID lessonId
+        @PathVariable UUID lessonId,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireLearnerSelfOrAdmin(learnerId, auth);
 
         LearnerProgress progress = contentService.markComplete(learnerId, lessonId);
         synchronizeEnrollmentCompletion(learnerId, lessonId);
@@ -185,14 +203,16 @@ public class ContentController {
     // 7. CHECK COURSE COMPLETION
     // --------------------------------------------------
 
+    @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
     @GetMapping("/learners/{learnerId}/courses/{courseId}/completion")
     public ResponseEntity<Boolean> isCourseComplete(
         @PathVariable UUID learnerId,
-        @PathVariable UUID courseId
+        @PathVariable UUID courseId,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireLearnerSelfOrAdmin(learnerId, auth);
 
         boolean completed = contentService.isCourseComplete(learnerId, courseId);
-
         return ResponseEntity.ok(completed);
     }
 
@@ -273,8 +293,10 @@ public class ContentController {
     @GetMapping("/learners/{learnerId}/courses/{courseId}/progress")
     public ResponseEntity<CourseProgressResponse> getCourseProgress(
         @PathVariable UUID learnerId,
-        @PathVariable UUID courseId
+        @PathVariable UUID courseId,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireLearnerSelfOrAdmin(learnerId, auth);
         return ResponseEntity.ok(contentService.getCourseProgress(learnerId, courseId));
     }
 
@@ -282,8 +304,10 @@ public class ContentController {
     @PutMapping("/modules/{moduleId}")
     public ResponseEntity<ModuleResponse> updateModule(
         @PathVariable UUID moduleId,
-        @Valid @RequestBody UpdateModuleRequest request
+        @Valid @RequestBody UpdateModuleRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireModuleManager(moduleId, auth);
 
         CourseModule module = contentService.updateModule(
             moduleId,
@@ -296,7 +320,11 @@ public class ContentController {
 
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @DeleteMapping("/modules/{moduleId}")
-    public ResponseEntity<Void> deleteModule(@PathVariable UUID moduleId) {
+    public ResponseEntity<Void> deleteModule(
+        @PathVariable UUID moduleId,
+        JwtAuthenticationToken auth
+    ) {
+        contentAccess.requireModuleManager(moduleId, auth);
 
         contentService.deleteModule(moduleId);
 
@@ -307,8 +335,10 @@ public class ContentController {
     @PutMapping("/lessons/{lessonId}")
     public ResponseEntity<LessonResponse> updateLesson(
         @PathVariable UUID lessonId,
-        @Valid @RequestBody UpdateLessonRequest request
+        @Valid @RequestBody UpdateLessonRequest request,
+        JwtAuthenticationToken auth
     ) {
+        contentAccess.requireLessonManager(lessonId, auth);
 
         Lesson lesson = contentService.updateLesson(
             lessonId,
@@ -322,7 +352,11 @@ public class ContentController {
 
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @DeleteMapping("/lessons/{lessonId}")
-    public ResponseEntity<Void> deleteLesson(@PathVariable UUID lessonId) {
+    public ResponseEntity<Void> deleteLesson(
+        @PathVariable UUID lessonId,
+        JwtAuthenticationToken auth
+    ) {
+        contentAccess.requireLessonManager(lessonId, auth);
 
         contentService.deleteLesson(lessonId);
 

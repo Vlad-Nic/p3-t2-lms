@@ -46,6 +46,8 @@ server:
 
 lms:
   security:
+    issuer: ${LMS_SECURITY_ISSUER:lms-identity-service}
+    jwk-set-uri: ${LMS_SECURITY_JWK_SET_URI:http://identity-service:8081/.well-known/jwks.json}
     jwt:
       secret: ${JWT_SECRET:}
       expiry: 1h
