@@ -12,20 +12,24 @@ import com.syskan.lms.content.domain.CourseModule;
 import com.syskan.lms.content.domain.Lesson;
 import com.syskan.lms.content.infrastructure.CourseClient;
 import com.syskan.lms.content.infrastructure.CourseModuleRepository;
+import com.syskan.lms.content.infrastructure.EnrollmentClient;
 import com.syskan.lms.content.infrastructure.LessonRepository;
 
 @Component
 public class ContentAccess {
 
     private final CourseClient courseClient;
+    private final EnrollmentClient enrollmentClient;
     private final CourseModuleRepository courseModuleRepository;
     private final LessonRepository lessonRepository;
 
     public ContentAccess(
             CourseClient courseClient,
+            EnrollmentClient enrollmentClient,
             CourseModuleRepository courseModuleRepository,
             LessonRepository lessonRepository) {
         this.courseClient = courseClient;
+        this.enrollmentClient = enrollmentClient;
         this.courseModuleRepository = courseModuleRepository;
         this.lessonRepository = lessonRepository;
     }
@@ -67,20 +71,29 @@ public class ContentAccess {
         }
 
         if (!isTrainer(auth)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "TRAINER_OR_ADMIN_REQUIRED",
-                    "Trainer or administrator role required");
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "TRAINER_OR_ADMIN_REQUIRED",
+                    "Trainer or administrator role required"
+            );
         }
 
         CourseClient.CourseReference course = courseClient.get(courseId, auth.getToken().getTokenValue());
 
         if (course == null || course.trainerId() == null) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "COURSE_LOOKUP_FAILED",
-                    "Unable to verify course ownership");
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "COURSE_LOOKUP_FAILED",
+                    "Unable to verify course ownership"
+            );
         }
 
         if (!userId(auth).equals(course.trainerId())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "COURSE_OWNERSHIP_REQUIRED",
-                    "Only the course owner may manage content");
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "COURSE_OWNERSHIP_REQUIRED",
+                    "Only the course owner may manage content"
+            );
         }
     }
 
@@ -100,8 +113,78 @@ public class ContentAccess {
         }
 
         if (!userId(auth).equals(learnerId)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "LEARNER_SELF_REQUIRED",
-                    "You may only access your own learner progress");
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "LEARNER_SELF_REQUIRED",
+                    "You may only access your own learner progress"
+            );
         }
+    }
+
+    public void requireEnrollment(UUID courseId, JwtAuthenticationToken auth) {
+        boolean enrolled = enrollmentClient.isEnrolled(courseId, auth.getToken().getTokenValue());
+
+        if (!enrolled) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "ENROLLMENT_REQUIRED",
+                    "Learner must be enrolled in the course"
+            );
+        }
+    }
+
+    public void requireCourseViewAccess(UUID learnerId, UUID courseId, JwtAuthenticationToken auth) {
+        if (isAdmin(auth)) {
+            return;
+        }
+
+        if (isTrainer(auth)) {
+            CourseClient.CourseReference course = courseClient.get(courseId, auth.getToken().getTokenValue());
+
+            if (course == null || course.trainerId() == null || !userId(auth).equals(course.trainerId())) {
+                throw new ApiException(
+                        HttpStatus.FORBIDDEN,
+                        "COURSE_OWNERSHIP_REQUIRED",
+                        "Only the course owner may view this course as trainer"
+                );
+            }
+
+            return;
+        }
+
+        if (isLearner(auth)) {
+            requireLearnerSelfOrAdmin(learnerId, auth);
+            requireEnrollment(courseId, auth);
+            return;
+        }
+
+        throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied");
+    }
+
+    public void requireCourseContentAccess(UUID courseId, JwtAuthenticationToken auth) {
+        if (isAdmin(auth)) {
+            return;
+        }
+
+        if (isTrainer(auth)) {
+            CourseClient.CourseReference course = courseClient.get(courseId, auth.getToken().getTokenValue());
+
+            if (course == null || course.trainerId() == null || !userId(auth).equals(course.trainerId())) {
+                throw new ApiException(
+                        HttpStatus.FORBIDDEN,
+                        "COURSE_OWNERSHIP_REQUIRED",
+                        "Only the course owner may view this course as trainer"
+                );
+            }
+
+            return;
+        }
+
+        if (isLearner(auth)) {
+            requireEnrollment(courseId, auth);
+            return;
+        }
+
+        throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied");
     }
 }

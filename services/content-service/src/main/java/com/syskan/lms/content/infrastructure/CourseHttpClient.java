@@ -16,8 +16,9 @@ public class CourseHttpClient implements CourseClient {
     private final RestTemplate restTemplate;
     private final String baseUrl;
 
-    public CourseHttpClient(RestTemplate restTemplate,
-                            @Value("${clients.course-service.base-url}") String baseUrl) {
+    public CourseHttpClient(
+            RestTemplate restTemplate,
+            @Value("${clients.course-service.base-url}") String baseUrl) {
         this.restTemplate = restTemplate;
         this.baseUrl = baseUrl;
     }
@@ -25,24 +26,18 @@ public class CourseHttpClient implements CourseClient {
     @Override
     public CourseReference get(UUID courseId, String bearerToken) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(stripBearerPrefix(bearerToken));
+        headers.setBearerAuth(bearerToken);
 
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
         ResponseEntity<CourseReference> response = restTemplate.exchange(
-                baseUrl + "/internal/courses/" + courseId,
+                baseUrl + "/api/v1/courses/{id}",
                 HttpMethod.GET,
                 entity,
-                CourseReference.class
+                CourseReference.class,
+                courseId
         );
 
         return response.getBody();
-    }
-
-    private String stripBearerPrefix(String token) {
-        if (token != null && token.startsWith("Bearer ")) {
-            return token.substring(7);
-        }
-        return token;
     }
 }

@@ -6,5 +6,6 @@ public interface CourseClient {
 
     CourseReference get(UUID courseId, String bearerToken);
 
-    record CourseReference(UUID id, UUID trainerId) {}
+    record CourseReference(UUID id, UUID trainerId) {
+    }
 }

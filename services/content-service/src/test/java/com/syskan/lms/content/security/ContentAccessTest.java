@@ -1,4 +1,3 @@
-
 package com.syskan.lms.content.security;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -22,6 +21,7 @@ import com.syskan.lms.content.domain.CourseModule;
 import com.syskan.lms.content.domain.Lesson;
 import com.syskan.lms.content.infrastructure.CourseClient;
 import com.syskan.lms.content.infrastructure.CourseModuleRepository;
+import com.syskan.lms.content.infrastructure.EnrollmentClient;
 import com.syskan.lms.content.infrastructure.LessonRepository;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +41,9 @@ class ContentAccessTest {
     private CourseClient courseClient;
 
     @Mock
+    private EnrollmentClient enrollmentClient;
+
+    @Mock
     private CourseModuleRepository courseModuleRepository;
 
     @Mock
@@ -57,6 +60,7 @@ class ContentAccessTest {
     void setUp() {
         contentAccess = new ContentAccess(
                 courseClient,
+                enrollmentClient,
                 courseModuleRepository,
                 lessonRepository
         );
@@ -541,6 +545,208 @@ class ContentAccessTest {
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
         assertEquals("LEARNER_SELF_REQUIRED", ex.getCode());
+    }
+
+    // --------------------------------------------------
+    // requireEnrollment
+    // --------------------------------------------------
+
+    @Test
+    void requireEnrollment_shouldReturnWhenEnrolled() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_LEARNER");
+
+        when(enrollmentClient.isEnrolled(courseId, "token-value"))
+                .thenReturn(true);
+
+        assertDoesNotThrow(
+                () -> contentAccess.requireEnrollment(courseId, auth)
+        );
+
+        verify(enrollmentClient).isEnrolled(courseId, "token-value");
+    }
+
+    @Test
+    void requireEnrollment_shouldThrowWhenNotEnrolled() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_LEARNER");
+
+        when(enrollmentClient.isEnrolled(courseId, "token-value"))
+                .thenReturn(false);
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> contentAccess.requireEnrollment(courseId, auth)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        assertEquals("ENROLLMENT_REQUIRED", ex.getCode());
+    }
+
+    // --------------------------------------------------
+    // requireCourseViewAccess
+    // --------------------------------------------------
+
+    @Test
+    void requireCourseViewAccess_shouldReturnWhenAdmin() {
+        JwtAuthenticationToken auth = authWithRoles("ROLE_ADMIN");
+
+        assertDoesNotThrow(
+                () -> contentAccess.requireCourseViewAccess(
+                        UUID.randomUUID(),
+                        courseId,
+                        auth
+                )
+        );
+
+        verifyNoInteractions(courseClient, enrollmentClient);
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldReturnWhenTrainerOwnsCourse() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_TRAINER");
+
+        when(courseClient.get(courseId, "token-value"))
+                .thenReturn(
+                        new CourseClient.CourseReference(courseId, userId)
+                );
+
+        assertDoesNotThrow(
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        verify(courseClient).get(courseId, "token-value");
+        verifyNoInteractions(enrollmentClient);
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldThrowWhenTrainerNotOwner() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_TRAINER");
+
+        when(courseClient.get(courseId, "token-value"))
+                .thenReturn(
+                        new CourseClient.CourseReference(
+                                courseId,
+                                UUID.randomUUID()
+                        )
+                );
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        assertEquals("COURSE_OWNERSHIP_REQUIRED", ex.getCode());
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldThrowWhenTrainerLookupFails() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_TRAINER");
+
+        when(courseClient.get(courseId, "token-value"))
+                .thenReturn(null);
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        assertEquals("COURSE_OWNERSHIP_REQUIRED", ex.getCode());
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldThrowWhenTrainerReferenceHasNullTrainerId() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_TRAINER");
+
+        when(courseClient.get(courseId, "token-value"))
+                .thenReturn(
+                        new CourseClient.CourseReference(courseId, null)
+                );
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        assertEquals("COURSE_OWNERSHIP_REQUIRED", ex.getCode());
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldReturnWhenLearnerIsEnrolled() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_LEARNER");
+
+        when(enrollmentClient.isEnrolled(courseId, "token-value"))
+                .thenReturn(true);
+
+        assertDoesNotThrow(
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        verify(enrollmentClient).isEnrolled(courseId, "token-value");
+        verifyNoInteractions(courseClient);
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldThrowWhenLearnerNotEnrolled() {
+        JwtAuthenticationToken auth =
+                authWithTokenAndUserId("ROLE_LEARNER");
+
+        when(enrollmentClient.isEnrolled(courseId, "token-value"))
+                .thenReturn(false);
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        assertEquals("ENROLLMENT_REQUIRED", ex.getCode());
+    }
+
+    @Test
+    void requireCourseViewAccess_shouldThrowWhenNoRecognizedRole() {
+        JwtAuthenticationToken auth = authWithRoles("ROLE_GUEST");
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> contentAccess.requireCourseViewAccess(
+                        userId,
+                        courseId,
+                        auth
+                )
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        assertEquals("FORBIDDEN", ex.getCode());
+        verifyNoInteractions(courseClient, enrollmentClient);
     }
 }
 

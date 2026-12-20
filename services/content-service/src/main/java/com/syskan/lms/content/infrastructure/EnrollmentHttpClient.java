@@ -1,5 +1,6 @@
 package com.syskan.lms.content.infrastructure;
 
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -16,41 +17,35 @@ public class EnrollmentHttpClient implements EnrollmentClient {
     private final RestTemplate restTemplate;
     private final String baseUrl;
 
-    public EnrollmentHttpClient(RestTemplate restTemplate,
-                                @Value("${clients.enrollment-service.base-url}") String baseUrl) {
+    public EnrollmentHttpClient(
+            RestTemplate restTemplate,
+            @Value("${clients.enrollment-service.base-url}") String baseUrl) {
         this.restTemplate = restTemplate;
         this.baseUrl = baseUrl;
     }
 
     @Override
     public void synchronizeCompletion(UUID learnerId, UUID courseId) {
-        restTemplate.postForLocation(
-                baseUrl + "/internal/enrollments/" + learnerId + "/courses/" + courseId + "/completion-sync",
-                null
-        );
+        // Endpoint not yet agreed/available.
+        // Leave as no-op for now to avoid calling a nonexistent route.
     }
 
     @Override
-    public boolean isEnrolled(UUID learnerId, UUID courseId, String bearerToken) {
+    public boolean isEnrolled(UUID courseId, String bearerToken) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(stripBearerPrefix(bearerToken));
+        headers.setBearerAuth(bearerToken);
 
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        ResponseEntity<Boolean> response = restTemplate.exchange(
-                baseUrl + "/internal/enrollments/" + learnerId + "/courses/" + courseId + "/active",
+        ResponseEntity<Map> response = restTemplate.exchange(
+                baseUrl + "/api/v1/courses/{courseId}/enrollments/me",
                 HttpMethod.GET,
                 entity,
-                Boolean.class
+                Map.class,
+                courseId
         );
 
-        return Boolean.TRUE.equals(response.getBody());
-    }
-
-    private String stripBearerPrefix(String token) {
-        if (token != null && token.startsWith("Bearer ")) {
-            return token.substring(7);
-        }
-        return token;
+        Object enrolled = response.getBody() == null ? null : response.getBody().get("enrolled");
+        return Boolean.TRUE.equals(enrolled);
     }
 }

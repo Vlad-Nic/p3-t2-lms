@@ -12,7 +12,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 
-import java.net.URI;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,13 +45,10 @@ class EnrollmentHttpClientTest {
     // --------------------------------------------------
 
     @Test
-    void synchronizeCompletion_shouldPostToCorrectUrl() {
+    void synchronizeCompletion_shouldBeNoOp() {
         client.synchronizeCompletion(learnerId, courseId);
 
-        String expectedUrl = BASE_URL + "/internal/enrollments/" + learnerId
-                + "/courses/" + courseId + "/completion-sync";
-
-        verify(restTemplate).postForLocation(expectedUrl, null);
+        verifyNoInteractions(restTemplate);
     }
 
     // --------------------------------------------------
@@ -59,45 +56,85 @@ class EnrollmentHttpClientTest {
     // --------------------------------------------------
 
     @Test
-    void isEnrolled_shouldReturnTrueWhenBodyIsTrue() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(Boolean.TRUE));
+    void isEnrolled_shouldReturnTrueWhenEnrolledIsTrue() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("enrolled", Boolean.TRUE)));
 
-        boolean result = client.isEnrolled(learnerId, courseId, "Bearer token-value");
+        boolean result = client.isEnrolled(courseId, "token-value");
 
         assertTrue(result);
     }
 
     @Test
-    void isEnrolled_shouldReturnFalseWhenBodyIsFalse() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(Boolean.FALSE));
+    void isEnrolled_shouldReturnFalseWhenEnrolledIsFalse() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("enrolled", Boolean.FALSE)));
 
-        boolean result = client.isEnrolled(learnerId, courseId, "Bearer token-value");
+        boolean result = client.isEnrolled(courseId, "token-value");
+
+        assertFalse(result);
+    }
+
+    @Test
+    void isEnrolled_shouldReturnFalseWhenEnrolledKeyMissing() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("otherKey", Boolean.TRUE)));
+
+        boolean result = client.isEnrolled(courseId, "token-value");
+
+        assertFalse(result);
+    }
+
+    @Test
+    void isEnrolled_shouldReturnFalseWhenEnrolledValueIsNull() {
+        java.util.Map<String, Object> body = new java.util.HashMap<>();
+        body.put("enrolled", null);
+
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(body));
+
+        boolean result = client.isEnrolled(courseId, "token-value");
+
+        assertFalse(result);
+    }
+
+    @Test
+    void isEnrolled_shouldReturnFalseWhenEnrolledValueIsNotBoolean() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("enrolled", "true")));
+
+        boolean result = client.isEnrolled(courseId, "token-value");
 
         assertFalse(result);
     }
 
     @Test
     void isEnrolled_shouldReturnFalseWhenBodyIsNull() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(null));
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(null));
 
-        boolean result = client.isEnrolled(learnerId, courseId, "Bearer token-value");
+        boolean result = client.isEnrolled(courseId, "token-value");
 
         assertFalse(result);
     }
 
     @Test
-    void isEnrolled_shouldSendBearerHeaderWithStrippedToken() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(Boolean.TRUE));
+    void isEnrolled_shouldSendBearerHeader() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("enrolled", Boolean.TRUE)));
 
-        client.isEnrolled(learnerId, courseId, "Bearer token-value");
+        client.isEnrolled(courseId, "token-value");
 
         ArgumentCaptor<HttpEntity<Void>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
         verify(restTemplate).exchange(any(String.class), eq(HttpMethod.GET),
-                entityCaptor.capture(), eq(Boolean.class));
+                entityCaptor.capture(), eq(Map.class), eq(courseId));
 
         HttpHeaders headers = entityCaptor.getValue().getHeaders();
         String auth = headers.getFirst(HttpHeaders.AUTHORIZATION);
@@ -105,49 +142,38 @@ class EnrollmentHttpClientTest {
     }
 
     @Test
-    void isEnrolled_shouldSendBearerHeaderWhenTokenHasNoPrefix() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(Boolean.TRUE));
+    void isEnrolled_shouldSendBearerHeaderWhenTokenAlreadyHasPrefix() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("enrolled", Boolean.TRUE)));
 
-        client.isEnrolled(learnerId, courseId, "token-value");
-
-        ArgumentCaptor<HttpEntity<Void>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
-        verify(restTemplate).exchange(any(String.class), eq(HttpMethod.GET),
-                entityCaptor.capture(), eq(Boolean.class));
-
-        String auth = entityCaptor.getValue().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        assertEquals("Bearer token-value", auth);
-    }
-
-    @Test
-    void isEnrolled_shouldSendBearerHeaderWhenTokenIsNull() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(Boolean.TRUE));
-
-        client.isEnrolled(learnerId, courseId, null);
+        client.isEnrolled(courseId, "Bearer token-value");
 
         ArgumentCaptor<HttpEntity<Void>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
         verify(restTemplate).exchange(any(String.class), eq(HttpMethod.GET),
-                entityCaptor.capture(), eq(Boolean.class));
+                entityCaptor.capture(), eq(Map.class), eq(courseId));
 
-        // setBearerAuth(null) would throw; but stripBearerPrefix(null) returns null,
-        // so setBearerAuth(null) is called — verify behavior
         String auth = entityCaptor.getValue().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        // Spring's setBearerAuth(null) produces "Bearer null"
-        assertEquals("Bearer null", auth);
+        // No stripping anymore: setBearerAuth("Bearer token-value") -> "Bearer Bearer token-value"
+        assertEquals("Bearer Bearer token-value", auth);
     }
 
     @Test
-    void isEnrolled_shouldCallCorrectUrl() {
-        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET), any(HttpEntity.class),
-                eq(Boolean.class))).thenReturn(ResponseEntity.ok(Boolean.TRUE));
+    void isEnrolled_shouldCallCorrectUrlAndPassCourseIdAsPathVariable() {
+        when(restTemplate.exchange(any(String.class), eq(HttpMethod.GET),
+                any(HttpEntity.class), eq(Map.class), eq(courseId)))
+                .thenReturn(ResponseEntity.ok(Map.of("enrolled", Boolean.TRUE)));
 
-        client.isEnrolled(learnerId, courseId, "Bearer token-value");
+        client.isEnrolled(courseId, "token-value");
 
-        String expectedUrl = BASE_URL + "/internal/enrollments/" + learnerId
-                + "/courses/" + courseId + "/active";
+        String expectedUrl = BASE_URL + "/api/v1/courses/{courseId}/enrollments/me";
 
-        verify(restTemplate).exchange(eq(expectedUrl), eq(HttpMethod.GET),
-                any(HttpEntity.class), eq(Boolean.class));
+        verify(restTemplate).exchange(
+                eq(expectedUrl),
+                eq(HttpMethod.GET),
+                any(HttpEntity.class),
+                eq(Map.class),
+                eq(courseId)
+        );
     }
 }
