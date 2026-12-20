@@ -37,6 +37,11 @@ public class CourseController {
         return PageResponse.from(service.search(q, categoryId, PageRequest.of(page, size, sorting)));
     }
 
+    @GetMapping("/{id}")
+    public CourseResponse get(@PathVariable UUID id) {
+        return service.getCourse(user.reader(), id);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CourseResponse create(@Valid @RequestBody CreateCourseRequest body) {
