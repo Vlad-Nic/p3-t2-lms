@@ -32,8 +32,10 @@ class DomainRulesTest {
     void assessmentEnforcesPassMarkRangeAndDefaults() {
         Assessment assessment = new Assessment(course, "Quiz", learner);
         assertThat(assessment.getPassMark()).isEqualTo(70);
-        assertThatThrownBy(() -> assessment.updateDetails("Quiz", null, -1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> assessment.updateDetails("Quiz", null, 101)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assessment.updateDetails("Quiz", null, -1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assessment.updateDetails("Quiz", null, 101))
+                .isInstanceOf(IllegalArgumentException.class);
         assessment.updateDetails("Quiz", null, 0);
         assertThat(assessment.getPassMark()).isZero();
         assessment.updateDetails("Quiz", "Notes", 100);
@@ -62,7 +64,57 @@ class DomainRulesTest {
     }
 
     private AssessmentAttempt attempt(int score, int maxScore) {
-        return new AssessmentAttempt(UUID.randomUUID(), UUID.randomUUID(), learner,
-                score, maxScore, false, "[]", now);
+        return attempt(score, maxScore, 70);
+    }
+
+    private AssessmentAttempt attempt(
+            int score, int maxScore, int passMark) {
+
+        return new AssessmentAttempt(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                learner,
+                score,
+                maxScore,
+                passMark,
+                "[]",
+                now);
+    }
+
+    @Test
+    void attemptCalculatesPassingResult() {
+        assertThat(attempt(7, 10, 70).isPassed()).isTrue();
+        assertThat(attempt(8, 10, 70).isPassed()).isTrue();
+        assertThat(attempt(6, 10, 70).isPassed()).isFalse();
+    }
+
+    @Test
+    void attemptRejectsInvalidPassMark() {
+        assertThatThrownBy(() -> attempt(5, 10, -1))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> attempt(5, 10, 101))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void attemptSupportsPassMarkBoundaries() {
+        assertThat(attempt(0, 10, 0).isPassed()).isTrue();
+        assertThat(attempt(9, 10, 100).isPassed()).isFalse();
+        assertThat(attempt(10, 10, 100).isPassed()).isTrue();
+    }
+
+    @Test
+    void attemptCalculatesPassWithoutRounding() {
+        assertThat(attempt(2, 3, 66).isPassed()).isTrue();
+        assertThat(attempt(2, 3, 67).isPassed()).isFalse();
+    }
+
+    @Test
+    void attemptCalculatesPassWithoutOverflow() {
+        assertThat(attempt(
+                Integer.MAX_VALUE,
+                Integer.MAX_VALUE,
+                100).isPassed()).isTrue();
     }
 }

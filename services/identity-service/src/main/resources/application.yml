@@ -26,6 +26,20 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+# Token contract (docs/adr/0002-identity-token-contract.md). Every service checks iss and aud.
+identity:
+  jwt:
+    issuer: lms-identity-service
+    audience: lms-api
+    access-token-ttl: 15m
+    # PKCS#8 PEM private key, e.g. file:/run/secrets/jwt_private.pem (design §6.2).
+    # Empty = a new random key at every start: fine for dev and tests, never for a shared environment.
+    private-key-location: ${JWT_PRIVATE_KEY_LOCATION:}
+  # DEV ONLY: 4 demo users with fixed ids (see DevSeedRunner). Docker Compose turns it on.
+  dev-seed:
+    enabled: ${DEV_SEED_ENABLED:false}
+    password: ${DEV_SEED_PASSWORD:}
+
 server:
   port: ${PORT:8081}
   shutdown: graceful

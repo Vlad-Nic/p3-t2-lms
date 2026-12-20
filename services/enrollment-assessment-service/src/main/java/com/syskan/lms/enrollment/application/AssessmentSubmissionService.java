@@ -109,9 +109,16 @@ public class AssessmentSubmissionService {
 
         // Exact percentage comparison, using long to avoid overflow and floating-point
         // rounding.
-        boolean passed = (long) score * 100 >= (long) max * a.getPassMark();
-        AssessmentAttempt saved = attempts.save(new AssessmentAttempt(a.getId(), enrollment.getId(),
-                learnerId, score, max, passed, json.write(graded), Instant.now()));
+        AssessmentAttempt saved = attempts.save(
+                new AssessmentAttempt(
+                        a.getId(),
+                        enrollment.getId(),
+                        learnerId,
+                        score,
+                        max,
+                        a.getPassMark(),
+                        json.write(graded),
+                        Instant.now()));
 
         return response(saved);
     }
