@@ -39,7 +39,9 @@ All paths go through the gateway under `/api/v1`. Swagger UI lists every endpoin
 
 Errors use the design doc's error body: `timestamp`, `status`, `code`, `message`, `path`, `traceId`, `fieldErrors`.
 
-Until identity-service publishes its JWKS, the caller comes from the gateway's `X-User-Id` and `X-User-Roles` headers. JWT validation and `@PreAuthorize` replace that afterwards (design doc section 3.4).
+Every `/api/**` call needs the identity-service access token (`Authorization: Bearer ...`), which the gateway passes through. The service checks it against identity's JWKS (`JWKS_URI`): RS256 signature, issuer `JWT_ISSUER`, audience `lms-api`, not expired, `status` ACTIVE, `roles` from ADMIN/TRAINER/LEARNER, and a UUID `sub`, which is used as the caller's user id. Roles are enforced with `@PreAuthorize`. A missing or invalid token gets 401 `UNAUTHENTICATED`; the wrong role gets 403 `FORBIDDEN`, both in the usual `ApiError` shape.
+
+`/actuator/health/**` and `/actuator/prometheus` stay open inside the Docker network for healthchecks and Prometheus; the services are not published to the host.
 
 ## Messaging
 

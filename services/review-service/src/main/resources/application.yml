@@ -90,6 +90,10 @@ logging:
         environment: ${SPRING_PROFILES_ACTIVE:local}
 
 lms:
+  security:
+    issuer: ${JWT_ISSUER:lms-identity-service}
+    audience: ${JWT_AUDIENCE:lms-api}
+    jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}
   messaging:
     enrollment-events-enabled: ${ENROLLMENT_EVENTS_ENABLED:false}
     retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
