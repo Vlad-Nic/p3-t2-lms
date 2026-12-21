@@ -8,9 +8,13 @@ import com.syskan.lms.course.domain.CourseLevel;
 import com.syskan.lms.course.domain.CourseNotReadyException;
 import com.syskan.lms.course.domain.CourseStatus;
 import com.syskan.lms.course.domain.InvalidStatusTransitionException;
+import com.syskan.lms.course.domain.OutboxEvent;
+import com.syskan.lms.course.domain.OutboxStatus;
 import com.syskan.lms.course.infrastructure.CategoryRepository;
 import com.syskan.lms.course.infrastructure.CourseRepository;
+import com.syskan.lms.course.infrastructure.OutboxEventRepository;
 import com.syskan.lms.course.support.MySqlTestBase;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +38,9 @@ class CourseServiceTest extends MySqlTestBase {
     @Autowired
     private CategoryRepository categories;
 
+    @Autowired
+    private OutboxEventRepository outbox;
+
     private UUID javaId;
     private final UUID trainerId = UUID.randomUUID();
     private final CourseActor admin = new CourseActor(UUID.randomUUID(), true);
@@ -41,6 +48,7 @@ class CourseServiceTest extends MySqlTestBase {
     @BeforeEach
     void freshData() {
         // No rollback here, so clean up by hand. Courses first: they point at categories.
+        outbox.deleteAll();
         courses.deleteAll();
         categories.deleteAll();
         javaId = categories.save(new Category("Java", null)).getId();
@@ -112,8 +120,19 @@ class CourseServiceTest extends MySqlTestBase {
         assertThat(published.status()).isEqualTo(CourseStatus.PUBLISHED);
         assertThat(published.publishedAt()).isNotNull();
         assertThat(published.version()).isEqualTo(1L);
-        // Read again from MySQL: the change was really saved.
+        // Read again from MySQL: the change was really saved, along with the CoursePublished outbox row.
         assertThat(service.getCourse(id).status()).isEqualTo(CourseStatus.PUBLISHED);
+        List<OutboxEvent> events = outbox.findByAggregateIdOrderByCreatedAtAsc(id);
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().getEventType()).isEqualTo("CoursePublished");
+        assertThat(events.getFirst().getTopic()).isEqualTo("lms.course.events");
+        assertThat(events.getFirst().getMessageKey()).isEqualTo(id);
+        assertThat(events.getFirst().getStatus()).isEqualTo(OutboxStatus.NEW);
+        assertThat(events.getFirst().getAggregateType()).isEqualTo("Course");
+        assertThat(events.getFirst().getAggregateId()).isEqualTo(id);
+        var envelope = tools.jackson.databind.json.JsonMapper.builder().build().readTree(events.getFirst().getPayload());
+        assertThat(envelope.path("eventType").asText()).isEqualTo("CoursePublished");
+        assertThat(envelope.path("schemaVersion").asInt()).isEqualTo(1);
     }
 
     @Test
@@ -122,6 +141,7 @@ class CourseServiceTest extends MySqlTestBase {
 
         assertThatThrownBy(() -> service.publishCourse(admin, id)).isInstanceOf(CourseNotReadyException.class);
         assertThat(service.getCourse(id).status()).isEqualTo(CourseStatus.DRAFT);
+        assertThat(outbox.findByAggregateIdOrderByCreatedAtAsc(id)).isEmpty();
     }
 
     @Test
@@ -129,10 +149,16 @@ class CourseServiceTest extends MySqlTestBase {
         UUID id = createReadyDraft();
         service.publishCourse(admin, id);
 
-        CourseResponse archived = service.archiveCourse(admin, id);
+        CourseResponse archived;
+        try (var ignored = org.slf4j.MDC.putCloseable("traceId", "trace-archive")) {
+            archived = service.archiveCourse(admin, id);
+        }
 
         assertThat(archived.status()).isEqualTo(CourseStatus.ARCHIVED);
         assertThat(service.getCourse(id).status()).isEqualTo(CourseStatus.ARCHIVED);
+        assertThat(outbox.findByAggregateIdOrderByCreatedAtAsc(id))
+                .extracting(OutboxEvent::getEventType)
+                .containsExactly("CoursePublished", "CourseArchived");
     }
 
     @Test

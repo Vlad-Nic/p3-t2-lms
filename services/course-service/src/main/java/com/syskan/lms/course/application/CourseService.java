@@ -26,12 +26,15 @@ public class CourseService {
 
     private final CourseRepository courses;
     private final CategoryRepository categories;
+    private final CourseEventOutbox outbox;
     private final Clock clock;
 
     // Spring passes these in (constructor injection), so tests get the same real beans.
-    public CourseService(CourseRepository courses, CategoryRepository categories, Clock clock) {
+    public CourseService(CourseRepository courses, CategoryRepository categories,
+                         CourseEventOutbox outbox, Clock clock) {
         this.courses = courses;
         this.categories = categories;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -69,14 +72,18 @@ public class CourseService {
     public CourseResponse publishCourse(CourseActor actor, UUID courseId) {
         Course course = ownedCourse(actor, courseId);
         course.publish(now());
-        // Flush so the UPDATE runs (and version goes up) before we build the response.
-        return CourseResponse.from(courses.saveAndFlush(course));
+        // Flush so the UPDATE runs (and version goes up), then record the outbox event in the same transaction.
+        Course saved = courses.saveAndFlush(course);
+        outbox.recordCoursePublished(saved);
+        return CourseResponse.from(saved);
     }
 
     public CourseResponse archiveCourse(CourseActor actor, UUID courseId) {
         Course course = ownedCourse(actor, courseId);
         course.archive();
-        return CourseResponse.from(courses.saveAndFlush(course));
+        Course saved = courses.saveAndFlush(course);
+        outbox.recordCourseArchived(saved);
+        return CourseResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
