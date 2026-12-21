@@ -1,0 +1,270 @@
+# Enrollment and Assessment Service (Module 4)
+
+Standalone Spring Boot service with assessment APIs, JWT security and messaging persistence.
+
+## Requirements
+
+Java 25, Maven, Docker Desktop running. Follows ADR 0001 (MySQL 8.4,
+UUIDs stored as CHAR(36), per-service Flyway, UTC, no shared DB access).
+
+From this directory, run:
+
+```powershell
+mvn clean verify
+```
+
+The tests automatically start an isolated MySQL 8.4 container and apply the
+Flyway migrations. The Kafka integration test also starts an isolated
+Apache Kafka 4.0.0 broker (KRaft) using Testcontainers. No local database,
+running Kafka service, Compose stack or credentials are required for tests.
+The first run downloads the MySQL and Kafka images.
+Both line and branch JaCoCo gates are 95%; the bootstrap main method is
+excluded from the gate, matching course-service. The report is under
+`target/site/jacoco/index.html`.
+
+To run the service outside tests, provision a separate MySQL 8.4 database
+named `enrollment_assessment_db` and a dedicated user, then set DB_URL, DB_USERNAME and
+DB_PASSWORD locally (do not commit credentials). The default port is 8084
+unless PORT is set. Health and readiness are at /actuator/health and
+/actuator/health/readiness.
+
+For local runs outside Docker, with identity-service reachable at localhost:8081,
+set the JWKS URL before launching the service (PowerShell):
+
+```powershell
+$env:JWT_ISSUER = "lms-identity-service"
+$env:JWKS_URI = "http://localhost:8081/.well-known/jwks.json"
+```
+
+Inside Docker Compose the default JWKS URI uses the identity-service DNS name.
+The issuer stays the same in both environments.
+
+## Transactional outbox publisher
+
+The scheduled publisher is enabled by default. It scans due NEW events in
+bounded batches, locks each row in a separate database transaction, rechecks
+its eligibility, and waits for Kafka acknowledgment before marking it SENT.
+Configure the broker and ensure MSG-001 topics are provisioned before
+generating real events; local runs without Kafka can disable the relay.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| KAFKA_BOOTSTRAP_SERVERS | localhost:9092 | Kafka broker address |
+| OUTBOX_ENABLED | true | Enable scheduled publication |
+| OUTBOX_BATCH_SIZE | 20 | Maximum candidates per poll |
+| OUTBOX_POLL_DELAY_MS | 1000 | Delay between completed polls |
+| OUTBOX_RETRY_DELAY_MS | 5000 | Delay after a failed send |
+| OUTBOX_ACK_TIMEOUT_MS | 15000 | Maximum wait for the send future (after send returns) |
+| OUTBOX_MAX_ATTEMPTS | 4 | Initial send plus three retries |
+
+Kafka producer metadata/buffer blocking is bounded to 5 seconds, request
+timeout to 5 seconds, and delivery timeout to 10 seconds. Leave the outbox
+ack timeout above the producer delivery timeout for ordinary operation.
+Exhausted events are retained as FAILED for investigation and excluded from
+the pending-event scan. In normal operation a second publisher cannot send
+the same locked row concurrently; a crash or uncertain acknowledgment can
+still cause duplicate delivery. Consumer idempotence is required. Delayed
+retries may reorder events; consumers must not assume global or strict
+business-event order.
+
+The test suite disables background outbox publishing and exercises the
+publisher explicitly.
+## Kafka course-reply consumer
+
+The listener handles MSG-001 CourseValidated and CourseRejected replies on
+`lms.saga.enrollment.replies`. It remains disabled by default. Enable
+`COURSE_REPLIES_ENABLED=true` only when the course-service consumer/reply
+producer is ready and the source and matching-partition `.DLT` topics exist.
+The implemented EnrollmentSagaService is the real CourseReplyHandler.
+Startup continues to reject enabling the listener without a handler.
+
+A validated reply is claimed under the logical consumer name
+`enrollment-saga-replies` in the same database transaction as the handler,
+using system audit attribution (replies do not carry a user ID). Duplicate
+events are skipped. Exceptions roll back both the claim and the workflow;
+Kafka redelivery invokes a fresh transaction, including on MySQL deadlocks.
+Offsets are committed after successful processing (or acknowledged DLT recovery)
+using RECORD acknowledgment mode and disabled auto commit.
+
+The default error handler allows three retries after the initial delivery
+(`KAFKA_CONSUMER_RETRY_DELAY_MS`, default 1000 ms). Invalid wire messages
+go directly to the source topic's `.DLT`; exhausted retryable failures go
+there after retries. DLT publication requires broker acknowledgment. If it
+fails, the source offset must not advance. Do not assume exactly-once DLT
+delivery. The DLT is retained for investigation; no automatic replay is enabled.
+
+The EnrollmentSagaIntegrationTest drives the real business handler with
+simulated replies through CourseReplyProcessor and a real isolated MySQL.
+KafkaMessagingIntegrationTest explicitly starts the listener with a primary
+test-only handler and provisions isolated source, publication,
+and DLT topics (three partitions, replication factor one). It verifies broker
+publication and rejection, redelivery and deduplication, offsets after
+successful transactions, recovery after a simulated deadlock, and DLT
+publication after malformed or exhausted messages. The existing mocked
+tests separately cover failed DLT recovery and acknowledgment timeouts.
+
+Run only the broker integration test while developing:
+
+```powershell
+mvn "-Dtest=KafkaMessagingIntegrationTest" test
+```
+
+Run `mvn clean verify` afterwards to execute the entire test suite and the
+unchanged 95% line and branch coverage gates.
+
+## Baseline schema decisions
+
+- `enrollments`, `assessments`, `questions`, `attempts` are the four core
+  tables. Foreign keys only connect local tables.
+- The generated `live_slot` column implements the design's partial unique
+  constraint in MySQL. Pending, confirmed and completed enrollments occupy
+  the unique learner/course slot; rejected and cancelled ones do not.
+- Questions and attempts store JSON arrays (MySQL JSON instead of PostgreSQL
+  JSONB). Exact payload shape and validation will be defined as entities and
+  DTOs migrate.
+- Retained CANCELLED, CLOSED, descriptions, question points, maximum scores
+  and assessment/question soft deletion to support existing Project 2
+  behaviors. Question status DRAFT/APPROVED supports later AI review.
+- V2 adds outbox and processed_events; V3 adds the FAILED outbox status.
+  V4 adds saga_state and the enrollment request/reply workflow; V5 adds durable validation deadlines and FAILED timeout status.
+- Never edit a merged migration; add a new numbered migration instead.
+
+The original backend/ and frontend/ are untouched.
+
+## Enrollment saga (Stages 6B–6C)
+
+The API uses American spelling and UUID strings, matching MSG-001 and the gateway.
+There is no learner ID in the request: it comes from the verified JWT subject.
+
+| Method and path | Role | Response |
+| --- | --- | --- |
+| POST /api/v1/courses/{courseId}/enrollments | LEARNER | 202 with PENDING and Location header, or 409 for a live enrollment |
+| GET /api/v1/enrollments/{id} | Owner LEARNER or ADMIN | 200 with current status, 403 for a different learner, 404 when absent |
+| GET /api/v1/enrollments | LEARNER | 200 with caller's enrollment history, newest first |
+
+Response example (illustrative IDs):
+
+```json
+{
+  "enrollmentId": "f148ab41-8ed8-4a73-9ab4-4892dff3cc39",
+  "learnerId": "30000000-0000-4000-8000-000000000001",
+  "courseId": "89af736b-1d66-4576-bf80-8825a9575431",
+  "status": "PENDING",
+  "rejectionReason": null,
+  "requestedAt": "2026-12-20T12:00:00Z",
+  "decidedAt": null
+}
+```
+
+Clients must poll the Location until CONFIRMED or REJECTED; a 202 is not
+confirmation. A new request is allowed after rejection. Cancellation, completion
+and assessment-event emission are not added by this batch. Coordinate frontend
+changes for UUIDs, PENDING, CONFIRMED, REJECTED and polling.
+
+The request transaction inserts a PENDING enrollment, a saga in VALIDATING
+(the command is durably queued, not necessarily delivered), and the
+EnrollmentRequested and ValidateCourse outbox events. STARTED and the
+transition to VALIDATING collapse into this single transaction; likewise
+compensation is one local atomic rejection, so there is no persisted intermediate
+COMPENSATING state. The saga's ADR-style id is the wire sagaId.
+The existing MySQL live_slot unique constraint is authoritative even for concurrent
+requests. A duplicate returns 409; unrelated database errors are not converted
+to duplicates. No synchronous course HTTP call is made by the enrollment saga.
+
+The reply transaction checks the correlated saga, enrollment and course IDs,
+locks the saga, and atomically decides the enrollment, saga and outcome event.
+A terminal saga ignores subsequent correctly correlated replies even if they
+have a different event ID. Unknown or mismatched replies are invalid messages.
+Rejection reasons must be nonblank and at most 255 Java characters to fit the
+enrollment column, otherwise the reply is invalid. Outcome events retain the
+original learner as audit creator (the system claim still uses system).
+
+**Rollout:** Enrollment creation is deliberately disabled by default
+(`ENROLLMENT_REQUESTS_ENABLED=false`, returns 503), while read endpoints are
+available. Do not enable real requests until the gateway route, course consumer,
+reply listener and the timeout worker are deployed. For an isolated dev
+test only, after provisioning topics and arranging a course responder, enable
+both `COURSE_REPLIES_ENABLED=true` and `ENROLLMENT_REQUESTS_ENABLED=true`.
+Compose must pass environment variables to the service; merely adding variables
+to infra/.env does not automatically do that. Coordinate with the platform owner.
+No changes to shared Compose/gateway configuration are included here.
+
+Run the new saga tests (Docker Desktop must be running):
+
+```powershell
+mvn "-Dtest=EnrollmentSagaIntegrationTest,EnrollmentApiIntegrationTest,EnrollmentControllerTest,EnrollmentSagaConstraintTest,EnrollmentSagaTest" test
+mvn clean verify
+```
+
+The full build retains the existing 95% coverage gates. The broker infrastructure
+test uses its original isolated handler; the real saga workflow is tested through
+the transaction processor with simulated messages. Stage 6C also adds a real
+broker contract test using the production outbox and reply listener, with an
+explicitly simulated course responder. Actual cross-service validation remains
+pending until Module 2 implements its consumer and reply producer.
+
+## Saga timeouts and recovery (Stage 6C)
+
+V5 extends the existing saga_state table without changing previous migrations.
+Each new saga stores a deadline (request time plus the configured timeout) and
+its original request trace ID. Existing rows are backfilled using created_at
+plus 30 seconds and the saga ID without hyphens as a stable fallback trace ID.
+The default deadline is 30 seconds; changing the configuration only affects
+new requests. The timeout budget starts when the request begins, including
+time awaiting outbox publication, not when Kafka acknowledges the command.
+
+| Environment variable | Default | Meaning |
+| --- | --- | --- |
+| SAGA_VALIDATION_TIMEOUT_MS | 30000 | Time allowed for a new enrollment |
+| SAGA_TIMEOUT_ENABLED | true | Run the expiry worker (keep enabled when requests are enabled) |
+| SAGA_TIMEOUT_BATCH_SIZE | 20 | Maximum candidates per poll |
+| SAGA_TIMEOUT_POLL_DELAY_MS | 1000 | Delay between completed polls |
+
+The scheduled worker scans only due VALIDATING sagas, in bounded batches.
+Each expiration uses an independent transaction, acquires the same saga row
+lock as the reply handler, and rechecks the deadline and status after locking.
+On expiry, the transaction records enrollment REJECTED, saga FAILED, and
+queues one EnrollmentRejected event with reason VALIDATION_TIMEOUT and the
+original request trace. The MySQL live enrollment slot is released so a learner
+can retry. The reply handler enforces the same deadline independently of the
+worker: a valid reply processed at or after the deadline triggers the same
+timeout transaction. First committed terminal decision wins, including across
+replicas; later correlated replies cannot reopen or change it.
+
+If a timeout transaction fails, it rolls back all three changes and is picked
+up again on the next poll. One failed candidate does not roll back other
+candidates. A persistently failing row needs investigation; monitor warning
+logs and FAILED/overdue sagas. The polling interval is not a strict completion
+SLA; database outages, backlog, scheduler delay and lock contention can delay
+expiry. Two scheduler threads prevent a slow outbox polling batch from
+directly blocking the timeout task. No Kafka call is made inside an expiry
+transaction; the existing relay handles delivery and retry independently.
+Previously queued ValidateCourse commands may still be delivered after expiry;
+course validation must be read-only, and their late replies are ignored.
+No automatic replay of FAILED outbox events or expired sagas is introduced.
+
+Enrollments remain disabled in regular Compose runs until Module 2 delivers
+the real responder and the team elects to enable both rollout flags. For an
+isolated timeout-only demo, the platform owner can temporarily pass
+ENROLLMENT_REQUESTS_ENABLED=true while COURSE_REPLIES_ENABLED=false and leave
+the timeout worker enabled; POST should return 202 then GET should report
+REJECTED/VALIDATION_TIMEOUT after the deadline. This is not a successful
+enrollment demo. Do not enable normal enrollment traffic until confirmation
+through actual course-service replies is verified. No admin-wide list API
+is added; GET /enrollments stays learner-only.
+
+Tests (Docker Desktop required):
+
+```powershell
+mvn "-Dtest=SagaTimeoutIntegrationTest,SagaTimeoutWorkerTest,EnrollmentSagaTest,EnrollmentSagaKafkaIntegrationTest" test
+mvn clean verify
+```
+
+The Testcontainers broker test publishes the real ValidateCourse command,
+reads its payload as a synthetic course responder, sends validated/rejected
+replies to Kafka, and checks real listener processing and outcome publication.
+It uses a longer test-only deadline to avoid slow Docker false timeouts.
+Separate MySQL tests exercise the default deadline, timeout rollback/recovery,
+concurrent expiry and late replies without sleeping for 30 seconds.
+Test background workers are disabled except when explicitly driven, and test
+topics and rows are isolated from the running Compose stack.

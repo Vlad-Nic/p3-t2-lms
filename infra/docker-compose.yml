@@ -1,0 +1,180 @@
+# The whole LMS on one PC: MySQL (one database per service), Kafka, six services and the gateway.
+# Only the gateway is reachable from your PC (port 8080). The services are only reachable inside
+# the Docker network, so nobody can skip the gateway and fake X-User-Id (course-service trusts it).
+#
+#   cd infra
+#   copy .env.example .env      (then put your own passwords in .env)
+#   docker compose up --build -d
+#
+# Passwords come from infra/.env (git-ignored). Nothing secret is written in this file.
+name: lms
+
+x-service: &service
+  restart: unless-stopped
+  networks: [lms]
+
+x-needs-mysql: &needs-mysql
+  mysql:
+    condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in infra/.env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set it in infra/.env}
+      COURSE_DB_PASSWORD: ${COURSE_DB_PASSWORD:?set it in infra/.env}
+      CONTENT_DB_PASSWORD: ${CONTENT_DB_PASSWORD:?set it in infra/.env}
+      ENROLLMENT_DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?set it in infra/.env}
+      REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:?set it in infra/.env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set it in infra/.env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    # Only on your own PC (127.0.0.1), port 3307 so it does not clash with a local MySQL on 3306.
+    ports:
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks: [lms]
+
+  kafka:
+    image: apache/kafka:3.9.2
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      # Keep messages in the mounted volume, so they survive a container re-create.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    networks: [lms]
+
+  identity-service:
+    <<: *service
+    build: ../services/identity-service
+    depends_on: *needs-mysql
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:mysql://mysql:3306/identity_db
+      DB_USERNAME: identity_user
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      # Empty = random key at every start (tokens die on restart). See .env.example.
+      JWT_PRIVATE_KEY_LOCATION: ${JWT_PRIVATE_KEY_LOCATION:-}
+      # DEV ONLY: 4 demo users with fixed ids (admin, 2 trainers, 1 learner). See infra/README.md.
+      DEV_SEED_ENABLED: "true"
+      DEV_SEED_PASSWORD: ${DEV_SEED_PASSWORD:?set it in infra/.env}
+    volumes:
+      - ./secrets:/run/secrets:ro
+
+  course-service:
+    <<: *service
+    build: ../services/course-service
+    depends_on: *needs-mysql
+    environment:
+      SERVER_PORT: 8082
+      DB_URL: jdbc:mysql://mysql:3306/course_db
+      DB_USERNAME: course_user
+      DB_PASSWORD: ${COURSE_DB_PASSWORD}
+      # Safe only because course-service is not published outside the Docker network.
+      COURSE_TRUST_GATEWAY: "true"
+
+  content-service:
+    <<: *service
+    build: ../services/content-service
+    depends_on:
+      <<: *needs-mysql
+      kafka:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8083
+      DB_URL: jdbc:mysql://mysql:3306/content_db
+      DB_USERNAME: content_user
+      DB_PASSWORD: ${CONTENT_DB_PASSWORD}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  enrollment-assessment-service:
+    <<: *service
+    build: ../services/enrollment-assessment-service
+    depends_on:
+      <<: *needs-mysql
+      kafka:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8084
+      DB_URL: jdbc:mysql://mysql:3306/enrollment_assessment_db
+      DB_USERNAME: enrollment_user
+      DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD}
+      # Names from PR #18. Issuer must match the iss claim (ADR 0002), not a URL.
+      JWT_ISSUER: lms-identity-service
+      JWKS_URI: http://identity-service:8081/.well-known/jwks.json
+      COURSE_SERVICE_URL: http://course-service:8082
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  review-service:
+    <<: *service
+    build: ../services/review-service
+    depends_on: *needs-mysql
+    environment:
+      SERVER_PORT: 8085
+      DB_URL: jdbc:mysql://mysql:3306/review_db
+      DB_USERNAME: review_user
+      DB_PASSWORD: ${REVIEW_DB_PASSWORD}
+
+  notification-reporting-service:
+    <<: *service
+    build: ../services/notification-reporting-service
+    depends_on: *needs-mysql
+    environment:
+      SERVER_PORT: 8086
+      DB_URL: jdbc:mysql://mysql:3306/notification_db
+      DB_USERNAME: notification_user
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  api-gateway:
+    <<: *service
+    build: ../services/api-gateway
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      IDENTITY_URL: http://identity-service:8081
+      COURSE_URL: http://course-service:8082
+      CONTENT_URL: http://content-service:8083
+      ENROLLMENT_ASSESSMENT_URL: http://enrollment-assessment-service:8084
+      REVIEW_URL: http://review-service:8085
+      NOTIFICATION_REPORTING_URL: http://notification-reporting-service:8086
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+    ports:
+      - "8080:8080"
+
+networks:
+  lms:
+
+volumes:
+  mysql_data:
+  kafka_data:

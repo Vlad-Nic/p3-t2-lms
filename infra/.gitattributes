@@ -1,0 +1,2 @@
+# MySQL runs this script inside Linux: Windows line endings (CRLF) would break it.
+*.sh text eol=lf
