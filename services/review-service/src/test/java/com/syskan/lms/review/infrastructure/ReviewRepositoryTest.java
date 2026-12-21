@@ -46,6 +46,8 @@ class ReviewRepositoryTest extends MySqlTestBase {
         assertThat(found.getUpdatedAt()).isNotNull();
         assertThat(found.getVersion()).isZero();
         assertThat(found.getModerationStatus()).isEqualTo(ReviewModerationStatus.VISIBLE);
+        assertThat(found.getCreatedAt()).isEqualTo(saved.getCreatedAt());
+        assertThat(found.getCreatedAt().getNano() % 1000).isZero();
     }
 
     @Test
@@ -135,6 +137,7 @@ class ReviewRepositoryTest extends MySqlTestBase {
         Review updated = reviews.saveAndFlush(saved);
 
         assertThat(updated.getVersion()).isEqualTo(1);
+        assertThat(reviews.findById(saved.getId()).orElseThrow().getModeratedAt()).isEqualTo(saved.getModeratedAt());
     }
 
     private Review newReview(UUID course, int rating) {

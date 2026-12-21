@@ -1,0 +1,49 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: identity-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["identity-service:8081"]
+        labels:
+          service: identity-service
+
+  - job_name: course-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["course-service:8082"]
+        labels:
+          service: course-service
+
+  - job_name: content-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["content-service:8083"]
+        labels:
+          service: content-service
+
+  - job_name: enrollment-assessment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["enrollment-assessment-service:8084"]
+        labels:
+          service: enrollment-assessment-service
+
+  - job_name: review-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["review-service:8085"]
+        labels:
+          service: review-service
+
+  - job_name: notification-reporting-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-reporting-service:8086"]
+        labels:
+          service: notification-reporting-service

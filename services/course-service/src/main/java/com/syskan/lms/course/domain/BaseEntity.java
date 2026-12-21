@@ -28,6 +28,13 @@ public abstract class BaseEntity {
     @Column(length = 36, nullable = false, updatable = false)
     private UUID id = UUID.randomUUID();
 
+    protected BaseEntity() {
+    }
+
+    protected BaseEntity(UUID id) {
+        this.id = id;
+    }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

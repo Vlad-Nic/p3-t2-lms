@@ -2,6 +2,9 @@ package com.syskan.lms.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.springframework.test.context.ActiveProfiles;
+import com.syskan.lms.content.infrastructure.EnrollmentClient;
+import com.syskan.lms.content.infrastructure.CourseClient;
 
 import com.syskan.lms.content.ContentServiceApplication;
 
@@ -19,6 +22,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(classes = ContentServiceApplication.class)
+@ActiveProfiles("test")
 class BaselineMigrationTest extends MySqlTestBase {
 
     @Autowired
@@ -26,6 +30,12 @@ class BaselineMigrationTest extends MySqlTestBase {
     
     @MockitoBean
     private KafkaTemplate<String, Object> kafkaTemplate;
+    
+    @MockitoBean
+    private EnrollmentClient enrollmentClient;
+    
+    @MockitoBean
+    private CourseClient courseClient;
 
     @BeforeEach
     void emptyTables() {

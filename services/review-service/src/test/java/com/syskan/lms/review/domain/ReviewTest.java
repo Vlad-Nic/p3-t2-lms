@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -81,13 +82,14 @@ class ReviewTest {
     void moderateRecordsStatusModeratorAndTime() {
         Review review = new Review(enrollmentId, courseId, learnerId, 2, "Too fast");
         UUID admin = UUID.randomUUID();
-        Instant before = Instant.now();
+        Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
         review.moderate(ReviewModerationStatus.HIDDEN, admin);
 
         assertThat(review.getModerationStatus()).isEqualTo(ReviewModerationStatus.HIDDEN);
         assertThat(review.getModeratedBy()).isEqualTo(admin);
         assertThat(review.getModeratedAt()).isBetween(before, Instant.now());
+        assertThat(review.getModeratedAt().getNano() % 1000).isZero();
     }
 
     @Test

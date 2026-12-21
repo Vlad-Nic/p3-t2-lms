@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +42,7 @@ class NotificationTest {
     @Test
     void markReadRecordsTheTimeOnce() {
         Notification n = new Notification(recipientId, NotificationType.ASSESSMENT_GRADED, "Graded", null, "evt-3");
-        Instant before = Instant.now();
+        Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
         n.markRead();
         Instant firstReadAt = n.getReadAt();
@@ -49,6 +50,7 @@ class NotificationTest {
 
         assertThat(n.isRead()).isTrue();
         assertThat(firstReadAt).isBetween(before, Instant.now());
+        assertThat(firstReadAt.getNano() % 1000).isZero();
         assertThat(n.getReadAt()).isEqualTo(firstReadAt);
     }
 
