@@ -376,3 +376,115 @@ Focused tests, then full gate (Java 25, Docker Desktop):
 mvn "-Dtest=ContentCompletionDecoderTest,CourseLifecycleDecoderTest,ContentCompletionIntegrationTest,CourseLifecycleIntegrationTest,EnrollmentSagaKafkaIntegrationTest" test
 mvn clean verify
 ```
+
+## Stage 8A — Spring AI draft and review foundation
+
+Spring AI 2.0.2 (2.0.x supports Spring Boot 4.1.x) is added as the
+provider-independent ChatClient library. No provider starter, API key, local
+model process or external request is required to start the service or run CI.
+Tests use a deterministic mocked ChatModel and mocked content-service.
+
+The feature is off by default: `AI_DRAFT_ENABLED=false`. With no configured
+ChatModel bean, generation returns 503 AI_UNAVAILABLE even if enabled.
+Do not enable in the shared app yet. Stage 8B will configure the agreed real
+provider, provider request timeout and circuit breaker, and verify M3's
+authorization and courseId/bodyText contract. No fake runtime success response
+is installed.
+
+### Endpoints (owner TRAINER, Bearer JWT)
+
+- POST /api/v1/assessments/{id}/questions/ai-draft
+  with {"lessonId":"<uuid>","count":1}. Returns a list of stored trainer
+  questions, source AI_DRAFT, status DRAFT. This batch supports 1–5
+  single-choice questions per request, each with four options and one point.
+- POST /api/v1/questions/{id}/approve returns the approved trainer question.
+  Editing an AI question resets its approval, and publishing an assessment
+  still requires every active question to be approved.
+
+M4 calls content-service directly at
+GET /api/v1/internal/lessons/{lessonId}/content, forwarding the trainer JWT.
+The response must contain lessonId, courseId, bodyText. A missing courseId
+fails closed; a mismatched course returns 403. Input text must be nonblank
+and at most 8000 characters. Model output is treated as untrusted, parsed
+as strict bounded JSON, and all draft rows are saved together. External
+calls happen before the write transaction, with parent state rechecked
+during persistence. The model call has a five-concurrent-call bulkhead;
+a content HTTP request has a two-second connect/read timeout. Provider
+timeout and circuit breaker remain Stage 8B prerequisites.
+
+No migration, shared infrastructure, frontend or other service changes.
+Existing manual question creation, assessment grading and enrollment
+feature flags are unchanged.
+
+Run these tests with Docker Desktop and Java 25:
+```powershell
+mvn "-Dtest=AiDraftParserTest,LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
+mvn clean verify
+```
+
+## Stage 8B — Optional local model and AI dependency resilience
+
+Spring AI's optional Ollama starter uses a configurable model endpoint.
+Spring Cloud Circuit Breaker (Resilience4j) uses the same 2025.1.4 BOM as
+api-gateway. AI content and model calls have separate breaker IDs, a
+20-call count window, 50% failure threshold, 10 s open state and 2 s
+time limit by default. A timeout/open circuit returns 503 AI_UNAVAILABLE;
+content 403/404 still propagate and do not count as dependency failures.
+Malformed model output counts as a model failure; the existing generator
+semaphore limits in-flight generation to five, including calls whose caller
+has timed out but whose model request has not finished. Cancellation is
+best-effort; HTTP client timeouts also bound provider I/O. No model generation
+retry is configured. Content GET retries are deferred to the broader
+inter-service resilience pass (no retries currently); existing course-service
+client and shared gateway are outside this batch.
+
+### Keep normal startup and CI offline
+
+The defaults are AI_DRAFT_ENABLED=false and AI_CHAT_PROVIDER=none.
+No Ollama process or paid API key is needed for the normal build or manual
+assessment workflow. Tests mock the provider and content; no live model
+is used. Model download at startup is disabled.
+
+### Local smoke test (only after M3 contract is ready)
+
+1. Install Ollama (https://ollama.com/download) and pull a local model:
+   `ollama pull qwen2.5:3b`. This model is an example, not a required vendor.
+   Make sure Ollama is running; `ollama list` should show the model.
+2. Start the existing LMS dependencies, then run M4 locally with its normal
+   database credentials, Kafka and JWKS settings. Avoid a port conflict
+   with an already-running M4 container. In the same PowerShell:
+   ```powershell
+   $env:AI_DRAFT_ENABLED = "true"
+   $env:AI_CHAT_PROVIDER = "ollama"
+   $env:OLLAMA_BASE_URL = "http://localhost:11434"
+   $env:OLLAMA_MODEL = "qwen2.5:3b"
+   # Dev-only override for slower local hardware; formal default is 2s.
+   $env:AI_MODEL_TIMEOUT = "60s"
+   $env:CONTENT_SERVICE_URL = "http://localhost:8083"
+   mvn spring-boot:run
+   ```
+   Use the actual reachable M3 address. Compose does not automatically pass
+   new variables to a container; coordinate environment wiring with the
+   platform owner if using Docker. On Docker Desktop an Ollama instance on
+   the host can be reached via http://host.docker.internal:11434 if accessible.
+   Never expose the model server publicly. No provider API key is stored.
+3. As the assessment's owner trainer, create a draft assessment and a lesson
+   in the same course with actual nonblank body text (1–8000 chars).
+   Module 3 must provide the secured GET
+   /api/v1/internal/lessons/{lessonId}/content returning lessonId, courseId,
+   bodyText; the trainer JWT must be validated and course ownership enforced.
+   M4 deliberately fails closed if the contract is incomplete.
+4. POST /api/v1/assessments/{id}/questions/ai-draft with bearer token and
+   {"lessonId":"<lesson UUID>","count":1}. Expect 200, source AI_DRAFT and
+   status DRAFT. Review the generated answer for correctness, then approve
+   via POST /api/v1/questions/{questionId}/approve before publishing.
+5. Stop Ollama and repeat on a draft assessment. Expect 503 with
+   AI_UNAVAILABLE, no new questions; manual question creation still works.
+   Restart the model and allow the circuit to recover. Keep AI disabled in
+   the shared app until the real M3 endpoint and provider smoke test pass.
+
+Verify after extracting this patch with Java 25 and Docker Desktop:
+```powershell
+mvn "-Dtest=LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
+mvn clean verify
+```

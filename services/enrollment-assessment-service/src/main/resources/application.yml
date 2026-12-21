@@ -1,4 +1,32 @@
 spring:
+  ai:
+    model:
+      # No provider startup or model download in CI / ordinary Compose runs.
+      chat: ${AI_CHAT_PROVIDER:none}
+      embedding: none
+      decision: none
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        pull-model-strategy: never
+      chat:
+        model: ${OLLAMA_MODEL:qwen2.5:3b}
+        temperature: 0.2
+        num-ctx: 8192
+        num-predict: 2048
+    retry:
+      # Generation is not retried automatically.
+      max-attempts: 0
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: ${AI_MODEL_TIMEOUT:2s}
+  cloud:
+    circuitbreaker:
+      bulkhead:
+        resilience4j:
+          # Existing model semaphore bounds actual in-flight generation, even after timeout.
+          enabled: false
   task:
     scheduling:
       # Outbox sends may wait for broker acknowledgment; expiry polling must not share one worker.
@@ -88,6 +116,30 @@ lms:
   security:
     issuer: ${JWT_ISSUER:lms-identity-service}
     jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}
+  ai:
+    enabled: ${AI_DRAFT_ENABLED:false}
   clients:
+    content-base-url: ${CONTENT_SERVICE_URL:http://localhost:8083}
     course-base-url: ${COURSE_SERVICE_URL:http://localhost:8082}
     course-detail-path: /api/v1/courses/{id}
+
+# Per-dependency circuit breakers and time limits; no database work runs inside them.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 2s
+        cancel-running-future: true
+    instances:
+      ai-model:
+        timeout-duration: ${AI_MODEL_TIMEOUT:2s}
+        cancel-running-future: true
