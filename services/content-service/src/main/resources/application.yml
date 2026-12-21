@@ -60,8 +60,7 @@ app:
     progress-updated: content.progress.updated
     lesson-completed: content.lesson.completed
     course-completed: content.course.completed
-    course-published: course.published
-    course-archived: course.archived
+    course-events: lms.course.events
 
 clients:
   course-service:

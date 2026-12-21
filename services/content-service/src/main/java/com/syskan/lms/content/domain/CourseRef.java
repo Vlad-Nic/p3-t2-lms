@@ -10,6 +10,9 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -18,6 +21,7 @@ import java.util.UUID;
 public class CourseRef {
 
     @Id
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "course_id", nullable = false, length = 36)
     private UUID courseId;
 

@@ -1,9 +1,10 @@
 package com.syskan.lms.content.infrastructure;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.syskan.lms.content.domain.CourseRef;
 import com.syskan.lms.content.domain.CourseRefStatus;
-import com.syskan.lms.content.domain.event.CourseArchivedEvent;
-import com.syskan.lms.content.domain.event.CoursePublishedEvent;
+import com.syskan.lms.content.domain.event.CourseEventEnvelope;
+import com.syskan.lms.content.domain.event.CourseEventPayload;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,12 +12,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,77 +28,167 @@ class CourseLifecycleListenerTest {
     @Mock
     private CourseRefRepository courseRefRepository;
 
+    @Mock
+    private ObjectMapper objectMapper;
+
     private CourseLifecycleListener listener;
 
     private UUID courseId;
     private UUID trainerId;
-    private Instant occurredAt;
 
     @BeforeEach
     void setUp() {
-        listener = new CourseLifecycleListener(courseRefRepository);
+        listener = new CourseLifecycleListener(courseRefRepository, objectMapper);
         courseId = UUID.randomUUID();
         trainerId = UUID.randomUUID();
-        occurredAt = Instant.parse("2025-01-15T10:30:00Z");
     }
 
     // --------------------------------------------------
-    // Helper builders
+    // Helpers
     // --------------------------------------------------
 
-    private CoursePublishedEvent publishedEvent(Instant when) {
-        CoursePublishedEvent event = mock(CoursePublishedEvent.class);
+    private CourseEventEnvelope envelope(String eventType, UUID cId, UUID tId) {
+        CourseEventPayload payload = mock(CourseEventPayload.class);
+        lenient().when(payload.getCourseId()).thenReturn(cId);
+        lenient().when(payload.getTrainerId()).thenReturn(tId);
 
-        when(event.getCourseId()).thenReturn(courseId);
-        lenient().when(event.getTrainerId()).thenReturn(trainerId);
-        when(event.getOccurredAt()).thenReturn(when);
+        CourseEventEnvelope env = mock(CourseEventEnvelope.class);
+        lenient().when(env.getEventType()).thenReturn(eventType);
+        lenient().when(env.getPayload()).thenReturn(payload);
 
-        return event;
+        return env;
     }
 
-    private CourseArchivedEvent archivedEvent(Instant when) {
-        CourseArchivedEvent event = mock(CourseArchivedEvent.class);
-
-        when(event.getCourseId()).thenReturn(courseId);
-        lenient().when(event.getTrainerId()).thenReturn(trainerId);
-        when(event.getOccurredAt()).thenReturn(when);
-
-        return event;
+    private void stubParse(CourseEventEnvelope env) throws IOException {
+        when(objectMapper.readValue(any(String.class), eq(CourseEventEnvelope.class)))
+                .thenReturn(env);
     }
 
     // --------------------------------------------------
-    // onCoursePublished — new CourseRef path (not found)
+    // onCourseEvent — parse failure
+    // --------------------------------------------------
+
+    // --------------------------------------------------
+    // onCourseEvent — null envelope / null payload
     // --------------------------------------------------
 
     @Test
-    void onCoursePublished_shouldCreateNewCourseRefWhenNotFound() {
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
-        CoursePublishedEvent event = publishedEvent(occurredAt);
+    void onCourseEvent_shouldIgnoreWhenEnvelopeIsNull() throws IOException {
+        when(objectMapper.readValue(any(String.class), eq(CourseEventEnvelope.class)))
+                .thenReturn(null);
 
-        listener.onCoursePublished(event);
+        assertDoesNotThrow(() -> listener.onCourseEvent("{}"));
+
+        verifyNoInteractions(courseRefRepository);
+    }
+
+    @Test
+    void onCourseEvent_shouldIgnoreWhenPayloadIsNull() throws IOException {
+        CourseEventEnvelope env = mock(CourseEventEnvelope.class);
+        when(env.getPayload()).thenReturn(null);
+
+        when(objectMapper.readValue(any(String.class), eq(CourseEventEnvelope.class)))
+                .thenReturn(env);
+
+        assertDoesNotThrow(() -> listener.onCourseEvent("{}"));
+
+        verifyNoInteractions(courseRefRepository);
+    }
+
+    // --------------------------------------------------
+    // onCourseEvent — missing identifiers
+    // --------------------------------------------------
+
+    @Test
+    void onCourseEvent_shouldIgnoreWhenCourseIdMissing() throws IOException {
+        CourseEventEnvelope env = envelope("CoursePublished", null, trainerId);
+        stubParse(env);
+
+        assertDoesNotThrow(() -> listener.onCourseEvent("{}"));
+
+        verifyNoInteractions(courseRefRepository);
+    }
+
+    @Test
+    void onCourseEvent_shouldIgnoreWhenTrainerIdMissing() throws IOException {
+        CourseEventEnvelope env = envelope("CoursePublished", courseId, null);
+        stubParse(env);
+
+        assertDoesNotThrow(() -> listener.onCourseEvent("{}"));
+
+        verifyNoInteractions(courseRefRepository);
+    }
+
+    // --------------------------------------------------
+    // onCourseEvent — CoursePublished dispatch
+    // --------------------------------------------------
+
+    @Test
+    void onCourseEvent_shouldUpsertPublishedWhenCoursePublished() throws IOException {
+        CourseEventEnvelope env = envelope("CoursePublished", courseId, trainerId);
+        stubParse(env);
+        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
+
+        listener.onCourseEvent("{}");
 
         ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
         verify(courseRefRepository).save(captor.capture());
 
         CourseRef saved = captor.getValue();
         assertEquals(CourseRefStatus.PUBLISHED, saved.getStatus());
-        assertEquals(occurredAt, saved.getSyncedAt());
         assertEquals(trainerId.toString(), saved.getCreatedBy());
+        assertNotNull(saved.getSyncedAt());
     }
 
     // --------------------------------------------------
-    // onCoursePublished — existing CourseRef path (found)
+    // onCourseEvent — CourseArchived dispatch
     // --------------------------------------------------
 
     @Test
-    void onCoursePublished_shouldUpdateExistingCourseRef() {
+    void onCourseEvent_shouldUpsertArchivedWhenCourseArchived() throws IOException {
+        CourseEventEnvelope env = envelope("CourseArchived", courseId, trainerId);
+        stubParse(env);
+        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
+
+        listener.onCourseEvent("{}");
+
+        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
+        verify(courseRefRepository).save(captor.capture());
+
+        CourseRef saved = captor.getValue();
+        assertEquals(CourseRefStatus.ARCHIVED, saved.getStatus());
+        assertEquals(trainerId.toString(), saved.getCreatedBy());
+        assertNotNull(saved.getSyncedAt());
+    }
+
+    // --------------------------------------------------
+    // onCourseEvent — unknown event type
+    // --------------------------------------------------
+
+    @Test
+    void onCourseEvent_shouldIgnoreUnsupportedEventType() throws IOException {
+        CourseEventEnvelope env = envelope("SomethingElse", courseId, trainerId);
+        stubParse(env);
+
+        assertDoesNotThrow(() -> listener.onCourseEvent("{}"));
+
+        verifyNoInteractions(courseRefRepository);
+    }
+
+    // --------------------------------------------------
+    // upsertCourseRef — existing CourseRef path
+    // --------------------------------------------------
+
+    @Test
+    void onCourseEvent_shouldUpdateExistingCourseRef() throws IOException {
+        CourseEventEnvelope env = envelope("CoursePublished", courseId, trainerId);
+        stubParse(env);
+
         CourseRef existing = new CourseRef(
                 courseId, CourseRefStatus.ARCHIVED, Instant.now().minusSeconds(100), "old-creator");
         when(courseRefRepository.findById(courseId)).thenReturn(Optional.of(existing));
 
-        CoursePublishedEvent event = publishedEvent(occurredAt);
-
-        listener.onCoursePublished(event);
+        listener.onCourseEvent("{}");
 
         ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
         verify(courseRefRepository).save(captor.capture());
@@ -103,102 +196,19 @@ class CourseLifecycleListenerTest {
         CourseRef saved = captor.getValue();
         assertSame(existing, saved);
         assertEquals(CourseRefStatus.PUBLISHED, saved.getStatus());
-        assertEquals(occurredAt, saved.getSyncedAt());
-        // createdBy was non-null, so it must be preserved
         assertEquals("old-creator", saved.getCreatedBy());
     }
 
     @Test
-    void onCoursePublished_shouldSetCreatedByWhenExistingCourseRefHasNullCreatedBy() {
-        CourseRef existing = new CourseRef(
-                courseId, CourseRefStatus.ARCHIVED, Instant.now().minusSeconds(100), null);
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.of(existing));
+    void onCourseEvent_shouldSetCreatedByWhenExistingCourseRefHasNullCreatedBy() throws IOException {
+        CourseEventEnvelope env = envelope("CourseArchived", courseId, trainerId);
+        stubParse(env);
 
-        CoursePublishedEvent event = publishedEvent(occurredAt);
-
-        listener.onCoursePublished(event);
-
-        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
-        verify(courseRefRepository).save(captor.capture());
-
-        assertEquals(trainerId.toString(), captor.getValue().getCreatedBy());
-    }
-
-    // --------------------------------------------------
-    // onCoursePublished — null occurredAt path
-    // --------------------------------------------------
-
-    @Test
-    void onCoursePublished_shouldUseNowWhenOccurredAtIsNull() {
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
-        CoursePublishedEvent event = publishedEvent(null);
-
-        Instant before = Instant.now();
-        listener.onCoursePublished(event);
-        Instant after = Instant.now();
-
-        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
-        verify(courseRefRepository).save(captor.capture());
-
-        Instant syncedAt = captor.getValue().getSyncedAt();
-        assertNotNull(syncedAt);
-        assertFalse(syncedAt.isBefore(before), "syncedAt should be >= before");
-        assertFalse(syncedAt.isAfter(after), "syncedAt should be <= after");
-    }
-
-    // --------------------------------------------------
-    // onCourseArchived — new CourseRef path
-    // --------------------------------------------------
-
-    @Test
-    void onCourseArchived_shouldCreateNewCourseRefWhenNotFound() {
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
-        CourseArchivedEvent event = archivedEvent(occurredAt);
-
-        listener.onCourseArchived(event);
-
-        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
-        verify(courseRefRepository).save(captor.capture());
-
-        CourseRef saved = captor.getValue();
-        assertEquals(CourseRefStatus.ARCHIVED, saved.getStatus());
-        assertEquals(occurredAt, saved.getSyncedAt());
-        assertEquals(trainerId.toString(), saved.getCreatedBy());
-    }
-
-    // --------------------------------------------------
-    // onCourseArchived — existing CourseRef path
-    // --------------------------------------------------
-
-    @Test
-    void onCourseArchived_shouldUpdateExistingCourseRef() {
-        CourseRef existing = new CourseRef(
-                courseId, CourseRefStatus.PUBLISHED, Instant.now().minusSeconds(100), "old-creator");
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.of(existing));
-
-        CourseArchivedEvent event = archivedEvent(occurredAt);
-
-        listener.onCourseArchived(event);
-
-        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
-        verify(courseRefRepository).save(captor.capture());
-
-        CourseRef saved = captor.getValue();
-        assertSame(existing, saved);
-        assertEquals(CourseRefStatus.ARCHIVED, saved.getStatus());
-        assertEquals(occurredAt, saved.getSyncedAt());
-        assertEquals("old-creator", saved.getCreatedBy());
-    }
-
-    @Test
-    void onCourseArchived_shouldSetCreatedByWhenExistingCourseRefHasNullCreatedBy() {
         CourseRef existing = new CourseRef(
                 courseId, CourseRefStatus.PUBLISHED, Instant.now().minusSeconds(100), null);
         when(courseRefRepository.findById(courseId)).thenReturn(Optional.of(existing));
 
-        CourseArchivedEvent event = archivedEvent(occurredAt);
-
-        listener.onCourseArchived(event);
+        listener.onCourseEvent("{}");
 
         ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
         verify(courseRefRepository).save(captor.capture());
@@ -207,16 +217,17 @@ class CourseLifecycleListenerTest {
     }
 
     // --------------------------------------------------
-    // onCourseArchived — null occurredAt path
+    // upsertCourseRef — syncedAt is "now"-ish
     // --------------------------------------------------
 
     @Test
-    void onCourseArchived_shouldUseNowWhenOccurredAtIsNull() {
+    void onCourseEvent_shouldSetSyncedAtToNow() throws IOException {
+        CourseEventEnvelope env = envelope("CoursePublished", courseId, trainerId);
+        stubParse(env);
         when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
-        CourseArchivedEvent event = archivedEvent(null);
 
         Instant before = Instant.now();
-        listener.onCourseArchived(event);
+        listener.onCourseEvent("{}");
         Instant after = Instant.now();
 
         ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
@@ -226,34 +237,5 @@ class CourseLifecycleListenerTest {
         assertNotNull(syncedAt);
         assertFalse(syncedAt.isBefore(before));
         assertFalse(syncedAt.isAfter(after));
-    }
-
-    // --------------------------------------------------
-    // timestampOrNow — direct branch coverage via both paths
-    // (already covered above, but explicit for clarity)
-    // --------------------------------------------------
-
-    @Test
-    void timestampOrNow_shouldReturnOccurredAtWhenNonNull() {
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
-        CoursePublishedEvent event = publishedEvent(occurredAt);
-
-        listener.onCoursePublished(event);
-
-        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
-        verify(courseRefRepository).save(captor.capture());
-        assertEquals(occurredAt, captor.getValue().getSyncedAt());
-    }
-
-    @Test
-    void timestampOrNow_shouldReturnNowWhenNull() {
-        when(courseRefRepository.findById(courseId)).thenReturn(Optional.empty());
-        CoursePublishedEvent event = publishedEvent(null);
-
-        listener.onCoursePublished(event);
-
-        ArgumentCaptor<CourseRef> captor = ArgumentCaptor.forClass(CourseRef.class);
-        verify(courseRefRepository).save(captor.capture());
-        assertNotNull(captor.getValue().getSyncedAt());
     }
 }
