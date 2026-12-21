@@ -35,6 +35,26 @@ Up/down per service, requests per second, 5xx error rate, p95 latency, 4xx rate,
 
 p95 latency needs `management.metrics.distribution.percentiles-histogram.http.server.requests: true` in the service's `application.yml`. review-service and notification-reporting-service have it; other services should add it.
 
+## Alerts
+
+`prometheus/alerts.yml` defines the alert rules. Firing and pending alerts show on http://localhost:9090/alerts.
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| ServiceDown | a service can't be scraped for 1 minute | critical |
+| HighErrorRate | more than 5% of requests return 5xx for 5 minutes | critical |
+| HighLatencyP95 | p95 latency stays above 500 ms for 5 minutes | warning |
+| JvmHeapHigh | heap stays above 90% of max for 5 minutes | warning |
+| DbPoolWaiting | requests wait for a DB connection for 2 minutes | warning |
+
+Services you haven't started show as ServiceDown, which is expected locally.
+
+The rules have tests in `prometheus/alerts.test.yml`. Run them from the repo root:
+
+```powershell
+docker run --rm --entrypoint promtool -v "${PWD}/infra/observability/prometheus:/rules" -w /rules prom/prometheus:v3.5.0 test rules alerts.test.yml
+```
+
 ## Tracing (P3-OBS-003)
 
 Services send traces over OTLP to Jaeger at `http://localhost:4318/v1/traces` (override with `OTLP_TRACING_ENDPOINT`). Every request is sampled locally; set `TRACING_SAMPLING_PROBABILITY` lower in shared environments.
