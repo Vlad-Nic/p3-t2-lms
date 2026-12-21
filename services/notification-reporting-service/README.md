@@ -23,6 +23,10 @@ Runs on port 8086. Swagger UI: http://localhost:8086/swagger-ui.html
 
 Tests start a real MySQL 8.4 in Docker through Testcontainers, so Docker Desktop must be running.
 
+## Security
+
+Every `/api/**` call needs the identity-service access token (`Authorization: Bearer ...`), passed through by the gateway. It is checked against identity's JWKS (`JWKS_URI`): RS256, issuer `JWT_ISSUER`, audience `lms-api`, not expired, `status` ACTIVE, known `roles`, UUID `sub`. The `sub` is the caller: `GET /notifications` and `PATCH /notifications/{id}/read` only touch the caller's own notifications, and `GET /admin/reports/summary` needs ADMIN. Missing or invalid token: 401 `UNAUTHENTICATED`; wrong role: 403 `FORBIDDEN`. `/actuator/health/**` and `/actuator/prometheus` stay open inside the Docker network.
+
 ## Events consumed (P3-NT-002)
 
 One Kafka listener reads `lms.enrollment.events`, `lms.assessment.events`, `lms.course.events` and `lms.review.events` (MSG-001 envelope, `schemaVersion` 1). It is off unless `NOTIFICATION_EVENTS_ENABLED=true`, which `infra/docker-compose.yml` sets.

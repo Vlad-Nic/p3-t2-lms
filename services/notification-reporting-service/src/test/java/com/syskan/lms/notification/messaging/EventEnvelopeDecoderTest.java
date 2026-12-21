@@ -56,6 +56,26 @@ class EventEnvelopeDecoderTest {
         assertInvalid(record(learner, ok.replace(eventId.toString(), "nope")), "Invalid eventId");
     }
 
+    @Test
+    void rejectsEdgeCaseValues() {
+        String ok = Events.envelope(eventId, "EnrollmentRejected", Map.of("learnerId", learner, "courseId", course));
+        assertThatThrownBy(() -> decoder.decode(record(learner, ""))).isInstanceOf(InvalidEventException.class);
+        assertInvalid(record(learner, ok.replace("\"schemaVersion\":1", "\"schemaVersion\":\"1\"")),
+                "Unsupported schema version");
+        assertInvalid(record(learner, ok.replace("\"learnerId\":\"" + learner + "\"", "\"learnerId\":\"  \"")),
+                "Missing or invalid learnerId");
+    }
+
+    @Test
+    void optionalFieldsTreatNullAndObjectsAsMissing() {
+        LmsEvent event = decoder.decode(record(learner, Events.envelope(eventId, "EnrollmentRejected",
+                Map.of("learnerId", learner, "courseId", course)).replace("\"payload\":{",
+                "\"payload\":{\"reason\":null,\"details\":{\"a\":1},"))).orElseThrow();
+
+        assertThat(event.optionalText("reason")).isNull();
+        assertThat(event.optionalText("details")).isNull();
+    }
+
     private void assertInvalid(ConsumerRecord<String, String> record, String message) {
         assertThatThrownBy(() -> decoder.decode(record)).isInstanceOf(InvalidEventException.class).hasMessage(message);
     }
