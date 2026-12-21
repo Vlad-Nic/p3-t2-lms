@@ -35,6 +35,15 @@ A service only shows UP once it has `spring-boot-starter-actuator`, `micrometer-
 
 Services in the stack send traces to `http://jaeger:4318/v1/traces` (set with `OTLP_TRACING_ENDPOINT` in `docker-compose.yml`). A service run from your IDE or `spring-boot:run` uses the default `http://localhost:4318/v1/traces`, which Jaeger also publishes on your machine, but Prometheus won't scrape it.
 
+## Messaging and resilience panels
+
+- **Enrollment saga outcomes:** `lms_saga_outcomes_total{outcome, reason}`, counted by notification-reporting-service as it consumes `EnrollmentConfirmed` / `EnrollmentRejected` (after the transaction commits, duplicates excluded).
+- **Kafka consumer lag:** `kafka_consumer_fetch_manager_records_lag_max`, from every Spring Kafka consumer that is scraped.
+- **Circuit breaker state:** `resilience4j_circuitbreaker_state` from enrollment-assessment-service (CLOSED / HALF_OPEN / OPEN).
+- **Events consumed:** `lms_events_consumed_total{type, duplicate}` from notification-reporting-service.
+
+enrollment-assessment-service now allows `/actuator/prometheus` without a token, like review and notification, so Prometheus can scrape it inside the Docker network.
+
 ## Dashboard panels
 
 Up/down per service, requests per second, 5xx error rate, p95 latency, 4xx rate, JVM heap, and active/pending DB connections. Actuator calls are left out of the request panels so Prometheus' own scrapes don't count as traffic.
@@ -52,6 +61,8 @@ p95 latency needs `management.metrics.distribution.percentiles-histogram.http.se
 | HighLatencyP95 | p95 latency stays above 500 ms for 5 minutes | warning |
 | JvmHeapHigh | heap stays above 90% of max for 5 minutes | warning |
 | DbPoolWaiting | requests wait for a DB connection for 2 minutes | warning |
+| CircuitBreakerOpen | a Resilience4j breaker stays open for 1 minute | critical |
+| KafkaConsumerLagHigh | a consumer is over 100 records behind on a topic for 5 minutes | warning |
 
 Services you haven't started show as ServiceDown, which is expected locally.
 

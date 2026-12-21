@@ -22,21 +22,24 @@ public class NotificationProjector {
     private final ProcessedEventStore processed;
     private final CourseDirectory courses;
     private final NotificationRepository notifications;
+    private final EventMetrics metrics;
 
     public NotificationProjector(ProcessedEventStore processed, CourseDirectory courses,
-            NotificationRepository notifications) {
+            NotificationRepository notifications, EventMetrics metrics) {
         this.processed = processed;
         this.courses = courses;
         this.notifications = notifications;
+        this.metrics = metrics;
     }
 
     @Transactional
     public int apply(LmsEvent event) {
         if (!processed.claim(event.eventId(), CONSUMER)) {
             log.info("Skipping duplicate {} eventId={}", event.eventType(), event.eventId());
+            metrics.duplicate(event);
             return 0;
         }
-        return switch (event.eventType()) {
+        int created = switch (event.eventType()) {
             case "EnrollmentConfirmed" -> enrollmentConfirmed(event);
             case "EnrollmentRejected" -> enrollmentRejected(event);
             case "AssessmentGraded" -> assessmentGraded(event);
@@ -45,6 +48,8 @@ public class NotificationProjector {
             case "ReviewCreated" -> reviewCreated(event);
             default -> throw new InvalidEventException("Unsupported event type " + event.eventType());
         };
+        metrics.processed(event);
+        return created;
     }
 
     private int enrollmentConfirmed(LmsEvent event) {
