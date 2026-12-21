@@ -376,3 +376,48 @@ Focused tests, then full gate (Java 25, Docker Desktop):
 mvn "-Dtest=ContentCompletionDecoderTest,CourseLifecycleDecoderTest,ContentCompletionIntegrationTest,CourseLifecycleIntegrationTest,EnrollmentSagaKafkaIntegrationTest" test
 mvn clean verify
 ```
+
+## Stage 8A — Spring AI draft and review foundation
+
+Spring AI 2.0.2 (2.0.x supports Spring Boot 4.1.x) is added as the
+provider-independent ChatClient library. No provider starter, API key, local
+model process or external request is required to start the service or run CI.
+Tests use a deterministic mocked ChatModel and mocked content-service.
+
+The feature is off by default: `AI_DRAFT_ENABLED=false`. With no configured
+ChatModel bean, generation returns 503 AI_UNAVAILABLE even if enabled.
+Do not enable in the shared app yet. Stage 8B will configure the agreed real
+provider, provider request timeout and circuit breaker, and verify M3's
+authorization and courseId/bodyText contract. No fake runtime success response
+is installed.
+
+### Endpoints (owner TRAINER, Bearer JWT)
+
+- POST /api/v1/assessments/{id}/questions/ai-draft
+  with {"lessonId":"<uuid>","count":1}. Returns a list of stored trainer
+  questions, source AI_DRAFT, status DRAFT. This batch supports 1–5
+  single-choice questions per request, each with four options and one point.
+- POST /api/v1/questions/{id}/approve returns the approved trainer question.
+  Editing an AI question resets its approval, and publishing an assessment
+  still requires every active question to be approved.
+
+M4 calls content-service directly at
+GET /api/v1/internal/lessons/{lessonId}/content, forwarding the trainer JWT.
+The response must contain lessonId, courseId, bodyText. A missing courseId
+fails closed; a mismatched course returns 403. Input text must be nonblank
+and at most 8000 characters. Model output is treated as untrusted, parsed
+as strict bounded JSON, and all draft rows are saved together. External
+calls happen before the write transaction, with parent state rechecked
+during persistence. The model call has a five-concurrent-call bulkhead;
+a content HTTP request has a two-second connect/read timeout. Provider
+timeout and circuit breaker remain Stage 8B prerequisites.
+
+No migration, shared infrastructure, frontend or other service changes.
+Existing manual question creation, assessment grading and enrollment
+feature flags are unchanged.
+
+Run these tests with Docker Desktop and Java 25:
+```powershell
+mvn "-Dtest=AiDraftParserTest,LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
+mvn clean verify
+```
