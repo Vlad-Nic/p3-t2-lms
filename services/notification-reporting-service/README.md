@@ -23,6 +23,21 @@ Runs on port 8086. Swagger UI: http://localhost:8086/swagger-ui.html
 
 Tests start a real MySQL 8.4 in Docker through Testcontainers, so Docker Desktop must be running.
 
+## Events consumed (P3-NT-002)
+
+One Kafka listener reads `lms.enrollment.events`, `lms.assessment.events`, `lms.course.events` and `lms.review.events` (MSG-001 envelope, `schemaVersion` 1). It is off unless `NOTIFICATION_EVENTS_ENABLED=true`, which `infra/docker-compose.yml` sets.
+
+| Event | Notification |
+|---|---|
+| `EnrollmentConfirmed` | ENROLLMENT_CONFIRMED to the learner; also records the learner as enrolled in the course |
+| `EnrollmentRejected` | ENROLLMENT_REJECTED to the learner, with the reason if given |
+| `AssessmentGraded` | ASSESSMENT_GRADED to the learner, with `score` and `passed` if given |
+| `CoursePublished` | none; stores the course's trainer and title |
+| `CourseArchived` | COURSE_ARCHIVED to the trainer and every learner enrolled in the course |
+| `ReviewCreated` | REVIEW_POSTED to the course's trainer (from `CoursePublished`); skipped if the course is unknown |
+
+Other event types are ignored. Each event is claimed in `processed_events` (consumer `notification-events`) and notifications are unique per event and recipient, so redelivery creates nothing new. Transient failures retry 3 times, then go to `<topic>.DLT`; malformed events go straight to the DLT.
+
 ## Data owned
 
 | Table | Purpose |

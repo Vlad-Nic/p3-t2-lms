@@ -20,6 +20,8 @@ class BaselineMigrationTest extends MySqlTestBase {
 
     @BeforeEach
     void emptyTables() {
+        jdbc.update("DELETE FROM course_enrollment");
+        jdbc.update("DELETE FROM course_projection");
         jdbc.update("DELETE FROM notifications");
         jdbc.update("DELETE FROM processed_events");
         jdbc.update("DELETE FROM report_snapshots");
@@ -30,12 +32,12 @@ class BaselineMigrationTest extends MySqlTestBase {
         String version = jdbc.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertThat(version).isEqualTo("2");
+        assertThat(version).isEqualTo("3");
     }
 
     @Test
     void everyTableHasTheCommonColumns() {
-        for (String table : new String[] {"notifications", "processed_events", "report_snapshots"}) {
+        for (String table : new String[] {"notifications", "processed_events", "report_snapshots", "course_projection", "course_enrollment"}) {
             Integer columns = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() "
                             + "AND table_name = ? AND column_name IN ('id', 'created_at', 'updated_at', 'created_by', 'version')",

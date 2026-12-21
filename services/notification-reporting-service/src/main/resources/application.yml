@@ -23,6 +23,29 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        "[enable.idempotence]": true
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      group-id: notification-reporting-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+      observation-enabled: true
+    template:
+      observation-enabled: true
+
 server:
   port: ${PORT:8086}
 
@@ -65,3 +88,8 @@ logging:
     ecs:
       service:
         environment: ${SPRING_PROFILES_ACTIVE:local}
+
+lms:
+  messaging:
+    events-enabled: ${NOTIFICATION_EVENTS_ENABLED:false}
+    retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
