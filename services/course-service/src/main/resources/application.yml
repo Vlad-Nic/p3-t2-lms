@@ -21,6 +21,17 @@ spring:
       # Flyway owns the tables. Hibernate only CHECKS that the Java classes match them,
       # and the app refuses to start if they don't.
       ddl-auto: validate
+  # Kafka broker address comes from Docker Compose/environment; listener stays off until enabled.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: course-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 # Read public JWT verification settings from Docker Compose/environment, never signing secrets.
 lms:
@@ -28,3 +39,21 @@ lms:
     issuer: ${JWT_ISSUER:lms-identity-service}
     audience: ${JWT_AUDIENCE:lms-api}
     jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}
+  messaging:
+    topics:
+      course-events: lms.course.events
+      enrollment-commands: lms.saga.enrollment.commands
+      enrollment-replies: lms.saga.enrollment.replies
+    kafka:
+      listener-enabled: ${KAFKA_LISTENER_ENABLED:false}
+    outbox:
+      max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}
+      retry-delay-ms: ${OUTBOX_RETRY_DELAY_MS:1000}
+      relay-enabled: ${OUTBOX_RELAY_ENABLED:${lms.messaging.kafka.listener-enabled}}
+      poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:1000}
+
+# ADR 0001: seed SQL files only run when explicitly enabled via app.seed.enabled=true.
+app:
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}
+    environment: ${APP_SEED_ENV:dev}

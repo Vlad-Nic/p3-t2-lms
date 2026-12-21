@@ -78,6 +78,36 @@ class EnrollmentApiIntegrationTest extends MySqlTestBase {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void eligibilityUsesJwtSubjectAndOnlyConfirmedOrCompletedStatuses() throws Exception {
+        String path = ROOT + "/courses/{id}/enrollments/me";
+        mvc.perform(get(path, course).header("Authorization", "Bearer learner"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enrolled").value(false));
+        var created = mvc.perform(post(ROOT + "/courses/{id}/enrollments", course)
+                .header("Authorization", "Bearer learner")).andExpect(status().isAccepted()).andReturn();
+        String id = JsonMapper.builder().build().readTree(created.getResponse().getContentAsString())
+                .path("enrollmentId").asText();
+        for (String state : List.of("PENDING", "CONFIRMED", "COMPLETED", "REJECTED", "CANCELLED")) {
+            jdbc.update("UPDATE enrollments SET status = ? WHERE id = ?", state, id);
+            mvc.perform(get(path, course).header("Authorization", "Bearer learner"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.enrolled").value(state.equals("CONFIRMED") || state.equals("COMPLETED")));
+        }
+        jdbc.update("UPDATE enrollments SET status = 'CONFIRMED' WHERE id = ?", id);
+        mvc.perform(get(path, course).header("Authorization", "Bearer other")
+                .header("X-User-Id", learner.toString()).param("learnerId", learner.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enrolled").value(false));
+        mvc.perform(get(path, UUID.randomUUID()).header("Authorization", "Bearer learner"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enrolled").value(false));
+        mvc.perform(get(path, course)).andExpect(status().isUnauthorized());
+        for (String role : List.of("trainer", "admin")) {
+            mvc.perform(get(path, course).header("Authorization", "Bearer " + role))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(get(path, "not-a-uuid").header("Authorization", "Bearer learner"))
+                .andExpect(status().isBadRequest());
+    }
+
     private Jwt jwt(String token, UUID subject, String role) {
         return Jwt.withTokenValue(token).header("alg", "RS256").subject(subject.toString())
                 .claim("roles", List.of(role)).claim("status", "ACTIVE").build();

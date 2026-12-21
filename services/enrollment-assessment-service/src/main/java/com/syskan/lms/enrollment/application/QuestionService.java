@@ -35,6 +35,35 @@ public class QuestionService {
         return trainerView(questions.save(question));
     }
 
+    /** The model call happened outside this transaction. Recheck the parent and append atomically. */
+    public List<TrainerQuestion> addAiDrafts(UUID assessmentId, UUID creatorId,
+                                             UUID courseId, List<AiDraftParser.Generated> drafts) {
+        Assessment parent = assessments.questionEditParent(assessmentId);
+        require(parent.getCourseId().equals(courseId), INVALID_STATE, "Assessment course changed");
+        require(creatorId != null, INVALID_INPUT, "Creator is required");
+        int position = questions.findByAssessmentIdAndActiveTrueOrderByPositionAsc(assessmentId)
+                .stream().mapToInt(Question::getPosition).max().orElse(0);
+        require(position <= Integer.MAX_VALUE - drafts.size(), INVALID_CONFIGURATION, "Question positions exhausted");
+        List<TrainerQuestion> result = new ArrayList<>();
+        for (AiDraftParser.Generated draft : drafts) {
+            List<Option> options = draft.options().stream().map(text -> new Option(UUID.randomUUID(), text)).toList();
+            List<UUID> answers = List.of(options.get(draft.correctIndex()).id());
+            Question question = new Question(assessmentId, ++position, draft.prompt(), QuestionType.SINGLE_CHOICE,
+                    json.write(options), json.write(answers), QuestionSource.AI_DRAFT, 1, creatorId);
+            rules.validateReady(question);
+            result.add(trainerView(questions.save(question)));
+        }
+        return List.copyOf(result);
+    }
+
+    public TrainerQuestion approveAiDraft(UUID id) {
+        Question question = editable(id);
+        require(question.getSource() == QuestionSource.AI_DRAFT, INVALID_STATE, "Only AI drafts require approval");
+        rules.validateReady(question);
+        question.approve();
+        return trainerView(questions.save(question));
+    }
+
     @Transactional(readOnly = true)
     public List<TrainerQuestion> list(UUID assessmentId) {
         assessments.entity(assessmentId);

@@ -40,24 +40,29 @@ public class QuestionRules {
         long total = 0;
         for (Question question : questions) {
             require(question.getStatus() == QuestionStatus.APPROVED, INVALID_CONFIGURATION, "Approve AI drafts first");
-            List<Option> options = json.options(question.getOptions());
-            List<UUID> correct = json.correctAnswers(question.getCorrectAnswers());
-            validateDraft(new QuestionRequest(question.getPosition(), question.getPrompt(), question.getType(),
-                    question.getPoints(), options, correct));
-            require(options.size() >= 2, INVALID_CONFIGURATION, "Question needs at least two options");
-            require(!correct.isEmpty(), INVALID_CONFIGURATION, "Question needs a correct answer");
-            if (question.getType() != QuestionType.MULTI_CHOICE) {
-                require(correct.size() == 1, INVALID_CONFIGURATION, "Question needs exactly one correct answer");
-            }
-            if (question.getType() == QuestionType.TRUE_FALSE) {
-                require(options.size() == 2, INVALID_CONFIGURATION, "True/false requires two options");
-                Set<String> labels = new HashSet<>();
-                options.forEach(option -> labels.add(option.text().trim().toLowerCase(Locale.ROOT)));
-                require(labels.equals(Set.of("true", "false")), INVALID_CONFIGURATION, "True/false options must be True and False");
-            }
+            validateReady(question);
             total += question.getPoints();
         }
         require(total <= Integer.MAX_VALUE, INVALID_CONFIGURATION, "Total points exceed supported maximum");
+    }
+
+    /** Validate a complete question without requiring prior approval. */
+    public void validateReady(Question question) {
+        List<Option> options = json.options(question.getOptions());
+        List<UUID> correct = json.correctAnswers(question.getCorrectAnswers());
+        validateDraft(new QuestionRequest(question.getPosition(), question.getPrompt(), question.getType(),
+                question.getPoints(), options, correct));
+        require(options.size() >= 2, INVALID_CONFIGURATION, "Question needs at least two options");
+        require(!correct.isEmpty(), INVALID_CONFIGURATION, "Question needs a correct answer");
+        if (question.getType() != QuestionType.MULTI_CHOICE) {
+            require(correct.size() == 1, INVALID_CONFIGURATION, "Question needs exactly one correct answer");
+        }
+        if (question.getType() == QuestionType.TRUE_FALSE) {
+            require(options.size() == 2, INVALID_CONFIGURATION, "True/false requires two options");
+            Set<String> labels = new HashSet<>();
+            options.forEach(option -> labels.add(option.text().trim().toLowerCase(Locale.ROOT)));
+            require(labels.equals(Set.of("true", "false")), INVALID_CONFIGURATION, "True/false options must be True and False");
+        }
     }
 
     static void require(boolean condition, AssessmentProblem.Code code, String message) {

@@ -29,6 +29,20 @@ class DomainRulesTest {
     }
 
     @Test
+    void completionRequiresConfirmationAndRetainsOriginalDecision() {
+        Enrollment e = new Enrollment(learner, course, now);
+        assertThatThrownBy(() -> e.complete(now)).isInstanceOf(IllegalStateException.class);
+        e.confirm(now);
+        assertThatThrownBy(() -> e.complete(null)).isInstanceOf(NullPointerException.class);
+        Instant completion = now.plusSeconds(10);
+        e.complete(completion);
+        assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
+        assertThat(e.getCompletedAt()).isEqualTo(Instant.parse("2026-12-17T12:00:10.123456Z"));
+        assertThat(e.getDecidedAt()).isEqualTo(Instant.parse("2026-12-17T12:00:00.123456Z"));
+        assertThatThrownBy(() -> e.complete(completion)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void assessmentEnforcesPassMarkRangeAndDefaults() {
         Assessment assessment = new Assessment(course, "Quiz", learner);
         assertThat(assessment.getPassMark()).isEqualTo(70);

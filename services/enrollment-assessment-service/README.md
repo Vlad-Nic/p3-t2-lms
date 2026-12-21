@@ -268,3 +268,231 @@ Separate MySQL tests exercise the default deadline, timeout rollback/recovery,
 concurrent expiry and late replies without sleeping for 30 seconds.
 Test background workers are disabled except when explicitly driven, and test
 topics and rows are isolated from the running Compose stack.
+
+## Stage 7A — outgoing lifecycle events and enrollment eligibility
+
+- Every successfully graded attempt (pass or fail) appends an AssessmentGraded
+  event to the transactional outbox, keyed by learnerId. Validation failure
+  creates neither an attempt nor an event. The relay publishes after commit.
+  Submission locks the confirmed enrollment to serialize with completion.
+- V6 adds nullable completed_at without changing any merged migration.
+  Enrollment.complete is CONFIRMED-only and preserves decided_at.
+  EnrollmentLifecycleService.complete locks the enrollment and atomically
+  saves the transition and one EnrollmentCompleted outbox event.
+  Repeated, missing or non-confirmed enrollments are no-ops. The method is
+  an internal application operation, not an externally callable HTTP API.
+  Stage 7B must validate and correlate a trusted content completion message
+  before calling it. No automatic completion from a passing assessment.
+- Proposed M3 HTTP contract (confirm with M3 before integration):
+  GET /api/v1/courses/{courseId}/enrollments/me, LEARNER Bearer JWT,
+  200 {"enrolled":true} only for CONFIRMED or COMPLETED; false for other
+  statuses or no enrollment. The JWT subject, not an arbitrary learnerId
+  or forwarded header, determines the learner. Missing authentication is 401,
+  wrong role is 403, malformed course UUID is 400.
+  The existing gateway route already matches this path.
+- Verify MSG-001 payload agreement with notification/reporting and review owners.
+  Incoming content/course lifecycle listeners and actual cross-service completion
+  are Stage 7B; the existing enrollment rollout flags are unchanged.
+
+Run the focused tests and then the full gate with Java 25 and Docker Desktop:
+```powershell
+mvn "-Dtest=DomainRulesTest,EnrollmentLifecycleIntegrationTest,EnrollmentApiIntegrationTest,AssessmentCommitIntegrationTest" test
+mvn clean verify
+```
+
+## Stage 7B — incoming lifecycle integration
+
+### Content completion (Module 3)
+
+The current content-service snapshot publishes flat JSON on
+`content.course.completed`, keyed by learnerId:
+
+```json
+{"learnerId":"30000000-0000-4000-8000-000000000001",
+ "courseId":"89af736b-1d66-4576-bf80-8825a9575431",
+ "occurredAt":"2026-12-20T12:00:00Z"}
+```
+
+The decoder also accepts Jackson Instant epoch **seconds** with fractional
+nanoseconds (not milliseconds). It rejects invalid keys and timestamps.
+Because the producer lacks a stable eventId/traceId, the consumer derives a
+deterministic UUID from the normalized topic, learner, course and occurrence
+time and uses that UUID without hyphens as a fallback trace ID. A later
+duplicate with a different timestamp is prevented from emitting another
+EnrollmentCompleted by the locked CONFIRMED-only domain transition.
+The processed-event claim, enrollment state and outgoing event commit
+together. Missing, non-confirmed and older-than-confirmation events are
+acknowledged without mutation. Lesson-completed events and a passing quiz
+alone are not sufficient to complete a course.
+
+**Do not enable CONTENT_COMPLETION_ENABLED until M3 confirms the wire
+format and ensures completion is published only after a committed and
+authorized progress update, preferably via a transactional outbox.
+The inspected M3 publisher sends before commit and may repeat completion
+messages.** The timestamp guard does not prove which enrollment produced a
+message; a producer-supplied enrollmentId and stable eventId are preferred
+for a future contract revision, especially if re-enrollment/reset is added.
+
+### Course archival (Module 2)
+
+Agreed behavior: archive retires the course for new admissions, rejects
+pending validation sagas using COURSE_ARCHIVED (or VALIDATION_TIMEOUT if
+their deadline already elapsed), and retains confirmed/completed records.
+Existing confirmed enrollments preserve Module 4 access and can complete.
+V7 adds a local course gate (id = courseId); requests, archive and validation
+replies serialize on the same per-course row, with saga locks acquired
+after the course gate. A timed-out saga stays terminal. Following the
+archive transaction, new enrollment requests return 409 COURSE_ARCHIVED,
+and late replies cannot resurrect rejected enrollments. Until Module 4
+receives archive, the normal M2 validation is still required.
+
+Proposed M2 contract: `lms.course.events`, key courseId, standard version-1
+envelope, CourseArchived with payload.courseId; CoursePublished on the
+shared topic is validated and ignored (archive is terminal).
+Module 2 must confirm and implement this producer before rollout. The
+archive claim, projection and pending rejection outbox records are atomic.
+The per-course lock and all-pending transaction are a deliberate small LMS
+tradeoff; very large course cohorts may need batched reconciliation later.
+
+### Rollout checklist
+
+- Both `CONTENT_COMPLETION_ENABLED` and `COURSE_LIFECYCLE_ENABLED` default
+  to false. Existing enrollment request/reply flags are unchanged.
+- Confirm M3's committed publish and authorization, and M2's archive wire
+  contract and validation responder. Coordinate M3's enrollment-check endpoint.
+- Provision source and matching-partition DLT topics:
+  `content.course.completed`, `content.course.completed.DLT`,
+  `lms.course.events`, `lms.course.events.DLT`. Do not recreate or silently
+  change existing partitions. The shared Kafka error handler retries transient
+  failures three times, then sends to DLT; malformed events go directly to DLT.
+- Ensure Compose explicitly passes the flags to M4 before enabling;
+  coordinate any shared infra changes with the platform owner.
+- No shared infra or other service code is changed by this batch.
+- Verify actual cross-service behavior after the owners deliver their changes.
+  Broker integration tests simulate M2/M3 producers, not deployed services.
+
+Focused tests, then full gate (Java 25, Docker Desktop):
+```powershell
+mvn "-Dtest=ContentCompletionDecoderTest,CourseLifecycleDecoderTest,ContentCompletionIntegrationTest,CourseLifecycleIntegrationTest,EnrollmentSagaKafkaIntegrationTest" test
+mvn clean verify
+```
+
+## Stage 8A — Spring AI draft and review foundation
+
+Spring AI 2.0.2 (2.0.x supports Spring Boot 4.1.x) is added as the
+provider-independent ChatClient library. No provider starter, API key, local
+model process or external request is required to start the service or run CI.
+Tests use a deterministic mocked ChatModel and mocked content-service.
+
+The feature is off by default: `AI_DRAFT_ENABLED=false`. With no configured
+ChatModel bean, generation returns 503 AI_UNAVAILABLE even if enabled.
+Do not enable in the shared app yet. Stage 8B will configure the agreed real
+provider, provider request timeout and circuit breaker, and verify M3's
+authorization and courseId/bodyText contract. No fake runtime success response
+is installed.
+
+### Endpoints (owner TRAINER, Bearer JWT)
+
+- POST /api/v1/assessments/{id}/questions/ai-draft
+  with {"lessonId":"<uuid>","count":1}. Returns a list of stored trainer
+  questions, source AI_DRAFT, status DRAFT. This batch supports 1–5
+  single-choice questions per request, each with four options and one point.
+- POST /api/v1/questions/{id}/approve returns the approved trainer question.
+  Editing an AI question resets its approval, and publishing an assessment
+  still requires every active question to be approved.
+
+M4 calls content-service directly at
+GET /api/v1/internal/lessons/{lessonId}/content, forwarding the trainer JWT.
+The response must contain lessonId, courseId, bodyText. A missing courseId
+fails closed; a mismatched course returns 403. Input text must be nonblank
+and at most 8000 characters. Model output is treated as untrusted, parsed
+as strict bounded JSON, and all draft rows are saved together. External
+calls happen before the write transaction, with parent state rechecked
+during persistence. The model call has a five-concurrent-call bulkhead;
+a content HTTP request has a two-second connect/read timeout. Provider
+timeout and circuit breaker remain Stage 8B prerequisites.
+
+No migration, shared infrastructure, frontend or other service changes.
+Existing manual question creation, assessment grading and enrollment
+feature flags are unchanged.
+
+Run these tests with Docker Desktop and Java 25:
+```powershell
+mvn "-Dtest=AiDraftParserTest,LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
+mvn clean verify
+```
+
+## Stage 8B — Optional local model and AI dependency resilience
+
+Spring AI's optional Ollama starter uses a configurable model endpoint.
+Spring Cloud Circuit Breaker (Resilience4j) uses the same 2025.1.4 BOM as
+api-gateway. AI content and model calls have separate breaker IDs, a
+20-call count window, 50% failure threshold, 10 s open state and 2 s
+time limit by default. A timeout/open circuit returns 503 AI_UNAVAILABLE;
+content 403/404 still propagate and do not count as dependency failures.
+Malformed model output counts as a model failure; the existing generator
+semaphore limits in-flight generation to five, including calls whose caller
+has timed out but whose model request has not finished. Cancellation is
+best-effort; HTTP client timeouts also bound provider I/O. No model generation
+retry is configured. Content GET retries are deferred to the broader
+inter-service resilience pass (no retries currently); existing course-service
+client and shared gateway are outside this batch.
+
+### Keep normal startup and CI offline
+
+The defaults are AI_DRAFT_ENABLED=false and AI_CHAT_PROVIDER=none.
+No Ollama process or paid API key is needed for the normal build or manual
+assessment workflow. Tests mock the provider and content; no live model
+is used. Model download at startup is disabled.
+
+### Local smoke test (only after M3 contract is ready)
+
+1. Install Ollama (https://ollama.com/download) and pull a local model:
+   `ollama pull qwen2.5:3b`. This model is an example, not a required vendor.
+   Make sure Ollama is running; `ollama list` should show the model.
+2. Start the existing LMS dependencies, then run M4 locally with its normal
+   database credentials, Kafka and JWKS settings. Avoid a port conflict
+   with an already-running M4 container. In the same PowerShell:
+   ```powershell
+   $env:AI_DRAFT_ENABLED = "true"
+   $env:AI_CHAT_PROVIDER = "ollama"
+   $env:OLLAMA_BASE_URL = "http://localhost:11434"
+   $env:OLLAMA_MODEL = "qwen2.5:3b"
+   # Dev-only override for slower local hardware; formal default is 2s.
+   $env:AI_MODEL_TIMEOUT = "60s"
+   $env:CONTENT_SERVICE_URL = "http://localhost:8083"
+   mvn spring-boot:run
+   ```
+   Use the actual reachable M3 address. Compose does not automatically pass
+   new variables to a container; coordinate environment wiring with the
+   platform owner if using Docker. On Docker Desktop an Ollama instance on
+   the host can be reached via http://host.docker.internal:11434 if accessible.
+   Never expose the model server publicly. No provider API key is stored.
+3. As the assessment's owner trainer, create a draft assessment and a lesson
+   in the same course with actual nonblank body text (1–8000 chars).
+   Module 3 must provide the secured GET
+   /api/v1/internal/lessons/{lessonId}/content returning lessonId, courseId,
+   bodyText; the trainer JWT must be validated and course ownership enforced.
+   M4 deliberately fails closed if the contract is incomplete.
+4. POST /api/v1/assessments/{id}/questions/ai-draft with bearer token and
+   {"lessonId":"<lesson UUID>","count":1}. Expect 200, source AI_DRAFT and
+   status DRAFT. Review the generated answer for correctness, then approve
+   via POST /api/v1/questions/{questionId}/approve before publishing.
+5. Stop Ollama and repeat on a draft assessment. Expect 503 with
+   AI_UNAVAILABLE, no new questions; manual question creation still works.
+   Restart the model and allow the circuit to recover. Keep AI disabled in
+   the shared app until the real M3 endpoint and provider smoke test pass.
+
+Verify after extracting this patch with Java 25 and Docker Desktop:
+```powershell
+mvn "-Dtest=LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
+mvn clean verify
+```
+
+
+## Cross-service integration verification
+
+See [Cross-Service-Integration.md](docs/Cross-Service-Integration.md) for the live
+Compose demo and full-stack regression script. The current Compose snapshot
+enables the four M4 enrollment/lifecycle flags; outside Compose they still
+default to false. Live AI and M6 notification consumption have separate prerequisites.
