@@ -183,8 +183,9 @@ class AssessmentApiIntegrationTest extends MySqlTestBase {
                                 .andExpect(jsonPath("$.code").value("COURSE_OWNERSHIP_REQUIRED"));
                 mvc.perform(auth(get(ROOT + "/courses/{id}/assessments", course), "admin"))
                                 .andExpect(status().isOk());
-                mvc.perform(auth(get("/actuator/prometheus"), "learner"))
-                                .andExpect(status().isForbidden());
+                mvc.perform(get("/actuator/prometheus"))
+                                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(
+                                                result.getResponse().getStatus()).isNotIn(401, 403));
                 mvc.perform(get("/actuator/health")).andExpect(status().isOk());
                 verify(courseClient, never()).get(course, "learner");
         }

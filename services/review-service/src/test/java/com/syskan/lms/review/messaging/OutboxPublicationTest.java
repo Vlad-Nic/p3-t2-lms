@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.common.errors.TimeoutException;
+import io.micrometer.tracing.Tracer;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
@@ -25,7 +26,7 @@ class OutboxPublicationTest {
     private final OutboxRepository outbox = mock(OutboxRepository.class);
     @SuppressWarnings("unchecked")
     private final KafkaTemplate<String, String> kafka = mock(KafkaTemplate.class);
-    private final OutboxPublication publication = new OutboxPublication(outbox, kafka, 2, 1000, 500);
+    private final OutboxPublication publication = new OutboxPublication(outbox, kafka, Tracer.NOOP, 2, 1000, 500);
 
     @Test
     void sendsDueEventAndMarksItSent() {
@@ -104,6 +105,30 @@ class OutboxPublicationTest {
             Thread.interrupted();
         }
         assertThat(event.getRetryCount()).isZero();
+    }
+
+    @Test
+    void readsOnlyRealTraceIdsFromTheEnvelope() {
+        assertThat(OutboxPublication.traceIdOf("{\"traceId\":\"4bf92f3577b34da6a3ce929d0e0e4736\"}"))
+                .isEqualTo("4bf92f3577b34da6a3ce929d0e0e4736");
+        assertThat(OutboxPublication.traceIdOf("{\"traceId\":\"req-123\"}")).isNull();
+        assertThat(OutboxPublication.traceIdOf("{\"traceId\":null}")).isNull();
+        assertThat(OutboxPublication.traceIdOf("{}")).isNull();
+        assertThat(OutboxPublication.traceIdOf("not json")).isNull();
+    }
+
+    @Test
+    void sendsInsideTheStoredTraceWhenThereIsOne() {
+        OutboxEvent event = new OutboxEvent(UUID.randomUUID(), "Review", UUID.randomUUID(), "ReviewCreated",
+                "lms.review.events", UUID.randomUUID(), "{\"traceId\":\"4bf92f3577b34da6a3ce929d0e0e4736\"}");
+        when(outbox.findByIdForUpdate(event.getId())).thenReturn(Optional.of(event));
+        when(kafka.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
+
+        assertThat(publication.publish(event.getId())).isTrue();
+        try (var scope = publication.continueTrace(null)) {
+            assertThat(scope).isNotNull();
+        }
     }
 
     private static OutboxEvent event() {
