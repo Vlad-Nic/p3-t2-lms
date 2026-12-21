@@ -1,0 +1,28 @@
+filebeat.inputs:
+  - type: container
+    paths:
+      - /var/lib/docker/containers/*/*.log
+
+processors:
+  - add_docker_metadata:
+      host: unix:///var/run/docker.sock
+      match_source: true
+      match_source_index: 4
+  - drop_event:
+      when:
+        and:
+          - has_fields: ["container.labels.com_docker_compose_project"]
+          - not:
+              equals:
+                container.labels.com_docker_compose_project: lms
+  - decode_json_fields:
+      fields: ["message"]
+      target: lms
+      overwrite_keys: false
+      add_error_key: true
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: info
+logging.metrics.enabled: false

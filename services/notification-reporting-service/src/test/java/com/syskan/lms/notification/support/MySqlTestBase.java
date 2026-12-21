@@ -2,9 +2,15 @@ package com.syskan.lms.notification.support;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+@TestPropertySource(properties = {
+        "spring.kafka.template.observation-enabled=false",
+        "spring.kafka.listener.observation-enabled=false",
+        "management.tracing.export.enabled=false"
+})
 public abstract class MySqlTestBase {
 
     protected static final MySQLContainer MYSQL =
