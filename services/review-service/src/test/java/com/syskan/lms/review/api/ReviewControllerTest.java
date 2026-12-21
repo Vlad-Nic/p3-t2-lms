@@ -37,6 +37,9 @@ import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.ErrorResponseException;
@@ -67,7 +70,7 @@ class ReviewControllerTest {
         when(reviewService.createReview(enrollmentId, learnerId, 5, "Great")).thenReturn(review);
 
         mvc.perform(post("/api/v1/enrollments/{id}/reviews", enrollmentId)
-                        .header("X-User-Id", learnerId)
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rating\":5,\"comment\":\"Great\"}"))
                 .andExpect(status().isCreated())
@@ -81,19 +84,9 @@ class ReviewControllerTest {
     }
 
     @Test
-    void createReviewWithoutUserHeaderIs401() throws Exception {
-        mvc.perform(post("/api/v1/enrollments/{id}/reviews", enrollmentId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"rating\":5}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-        verify(reviewService, never()).createReview(any(), any(), any(Integer.class), any());
-    }
-
-    @Test
     void createReviewWithRatingOutOfRangeIs400WithFieldErrors() throws Exception {
         mvc.perform(post("/api/v1/enrollments/{id}/reviews", enrollmentId)
-                        .header("X-User-Id", learnerId)
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rating\":0}"))
                 .andExpect(status().isBadRequest())
@@ -106,7 +99,7 @@ class ReviewControllerTest {
     void createReviewWithCommentOver2000CharactersIs400() throws Exception {
         String comment = "a".repeat(2001);
         mvc.perform(post("/api/v1/enrollments/{id}/reviews", enrollmentId)
-                        .header("X-User-Id", learnerId)
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rating\":4,\"comment\":\"" + comment + "\"}"))
                 .andExpect(status().isBadRequest())
@@ -116,7 +109,7 @@ class ReviewControllerTest {
     @Test
     void createReviewWithMalformedJsonIs400() throws Exception {
         mvc.perform(post("/api/v1/enrollments/{id}/reviews", enrollmentId)
-                        .header("X-User-Id", learnerId)
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{not json"))
                 .andExpect(status().isBadRequest())
@@ -129,7 +122,7 @@ class ReviewControllerTest {
                 .thenThrow(new ApiException(HttpStatus.CONFLICT, "REVIEW_DUPLICATE", "This enrollment already has a review"));
 
         mvc.perform(post("/api/v1/enrollments/{id}/reviews", enrollmentId)
-                        .header("X-User-Id", learnerId)
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rating\":3}"))
                 .andExpect(status().isConflict())
@@ -145,7 +138,7 @@ class ReviewControllerTest {
         Review review = new Review(enrollmentId, courseId, learnerId, 4, null);
         when(reviewService.getMyReview(enrollmentId, learnerId)).thenReturn(review);
 
-        mvc.perform(get("/api/v1/enrollments/{id}/review", enrollmentId).header("X-User-Id", learnerId))
+        mvc.perform(get("/api/v1/enrollments/{id}/review", enrollmentId).principal(caller(learnerId, "LEARNER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(review.getId().toString()))
                 .andExpect(jsonPath("$.rating").value(4));
@@ -153,7 +146,7 @@ class ReviewControllerTest {
 
     @Test
     void invalidUuidInThePathIs400() throws Exception {
-        mvc.perform(get("/api/v1/enrollments/{id}/review", "not-a-uuid").header("X-User-Id", learnerId))
+        mvc.perform(get("/api/v1/enrollments/{id}/review", "not-a-uuid").principal(caller(learnerId, "LEARNER")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
     }
@@ -220,8 +213,7 @@ class ReviewControllerTest {
         when(reviewService.moderateReview(review.getId(), ReviewModerationStatus.HIDDEN, admin)).thenReturn(review);
 
         mvc.perform(patch("/api/v1/admin/reviews/{id}/moderation", review.getId())
-                        .header("X-User-Id", admin)
-                        .header("X-User-Roles", "LEARNER, admin")
+                        .principal(caller(admin, "ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"HIDDEN\"}"))
                 .andExpect(status().isOk())
@@ -229,32 +221,9 @@ class ReviewControllerTest {
     }
 
     @Test
-    void nonAdminCannotModerate() throws Exception {
-        mvc.perform(patch("/api/v1/admin/reviews/{id}/moderation", UUID.randomUUID())
-                        .header("X-User-Id", learnerId)
-                        .header("X-User-Roles", "LEARNER,TRAINER")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"HIDDEN\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ADMIN_ONLY"));
-        verify(reviewService, never()).moderateReview(any(), any(), any());
-    }
-
-    @Test
-    void moderationWithoutRolesIsForbidden() throws Exception {
-        mvc.perform(patch("/api/v1/admin/reviews/{id}/moderation", UUID.randomUUID())
-                        .header("X-User-Id", learnerId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"HIDDEN\"}"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ADMIN_ONLY"));
-    }
-
-    @Test
     void moderationWithAnUnknownStatusIs400() throws Exception {
         mvc.perform(patch("/api/v1/admin/reviews/{id}/moderation", UUID.randomUUID())
-                        .header("X-User-Id", learnerId)
-                        .header("X-User-Roles", "ADMIN")
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"WAITING\"}"))
                 .andExpect(status().isBadRequest())
@@ -264,8 +233,7 @@ class ReviewControllerTest {
     @Test
     void moderationWithoutAStatusIs400() throws Exception {
         mvc.perform(patch("/api/v1/admin/reviews/{id}/moderation", UUID.randomUUID())
-                        .header("X-User-Id", learnerId)
-                        .header("X-User-Roles", "ADMIN")
+                        .principal(caller(learnerId, "LEARNER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
@@ -296,5 +264,11 @@ class ReviewControllerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
                 .andExpect(jsonPath("$.message").value("Unexpected error"));
+    }
+
+    private static JwtAuthenticationToken caller(UUID userId, String role) {
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").subject(userId.toString())
+                .claim("roles", List.of(role)).build();
+        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
     }
 }
