@@ -5,6 +5,7 @@ import com.syskan.lms.enrollment.domain.*;
 import com.syskan.lms.enrollment.infrastructure.*;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,13 +23,20 @@ public class EnrollmentSagaService implements CourseReplyHandler {
             EnrollmentStatus.PENDING, EnrollmentStatus.CONFIRMED, EnrollmentStatus.COMPLETED);
     private static final String LIVE_CONSTRAINT = "uk_enrollments_live";
     private static final String AGGREGATE = "Enrollment";
+    public static final String VALIDATION_TIMEOUT = "VALIDATION_TIMEOUT";
 
     private final EnrollmentRepository enrollments;
     private final EnrollmentSagaRepository sagas;
     private final OutboxWriter outbox;
+    private final long validationTimeoutMs;
 
     public EnrollmentSagaService(EnrollmentRepository enrollments, EnrollmentSagaRepository sagas,
-                                 OutboxWriter outbox) {
+                                 OutboxWriter outbox,
+                                 @Value("${lms.saga.validation-timeout-ms}") long validationTimeoutMs) {
+        if (validationTimeoutMs < 1) {
+            throw new IllegalArgumentException("Saga validation timeout must be positive");
+        }
+        this.validationTimeoutMs = validationTimeoutMs;
         this.enrollments = enrollments;
         this.sagas = sagas;
         this.outbox = outbox;
@@ -41,7 +49,8 @@ public class EnrollmentSagaService implements CourseReplyHandler {
             throw duplicate();
         }
 
-        Enrollment enrollment = new Enrollment(learnerId, courseId, Instant.now());
+        Instant requestedAt = Instant.now();
+        Enrollment enrollment = new Enrollment(learnerId, courseId, requestedAt);
         try {
             // Flush the unique constraint before constructing any events. The pre-check alone
             // cannot prevent two concurrent requests. A losing transaction must roll back.
@@ -53,7 +62,8 @@ public class EnrollmentSagaService implements CourseReplyHandler {
             throw ex;
         }
 
-        EnrollmentSaga saga = sagas.save(new EnrollmentSaga(learnerId, enrollment.getId()));
+        EnrollmentSaga saga = sagas.save(new EnrollmentSaga(learnerId, enrollment.getId(),
+                requestedAt.plusMillis(validationTimeoutMs), traceId));
         outbox.append(learnerId, AGGREGATE, enrollment.getId(), MessagingEventType.ENROLLMENT_REQUESTED,
                 traceId, payload(enrollment));
         outbox.append(learnerId, AGGREGATE, enrollment.getId(), MessagingEventType.VALIDATE_COURSE,
@@ -105,28 +115,63 @@ public class EnrollmentSagaService implements CourseReplyHandler {
             return;
         }
 
-        Instant now = Instant.now();
-        switch (reply.eventType()) {
-            case COURSE_VALIDATED -> {
-                enrollment.confirm(now);
-                saga.complete();
-                outbox.append(enrollment.getLearnerId(), AGGREGATE, enrollment.getId(),
-                        MessagingEventType.ENROLLMENT_CONFIRMED, reply.traceId(), payload(enrollment));
-            }
+        // Validate the active step's reply before acting on it. A malformed reply should go to
+        // the DLT; the independent timeout worker will still expire a missing valid reply.
+        boolean validated = switch (reply.eventType()) {
+            case COURSE_VALIDATED -> true;
             case COURSE_REJECTED -> {
                 String reason = reply.reason();
                 if (reason == null || reason.isBlank() || reason.length() > 255) {
                     throw new InvalidMessagingEventException("Invalid course rejection reason");
                 }
-                enrollment.reject(reason, now);
-                saga.compensate();
-                outbox.append(enrollment.getLearnerId(), AGGREGATE, enrollment.getId(),
-                        MessagingEventType.ENROLLMENT_REJECTED, reply.traceId(),
-                        Map.of("enrollmentId", enrollment.getId(), "courseId", enrollment.getCourseId(),
-                                "learnerId", enrollment.getLearnerId(), "reason", reason));
+                yield false;
             }
             default -> throw new InvalidMessagingEventException("Unsupported course reply type");
+        };
+
+        Instant now = Instant.now();
+        // The wall-clock decision is made after acquiring the same row lock as the timeout worker.
+        // A reply received at/after the deadline cannot confirm or compensate with another reason.
+        if (saga.deadlineReached(now)) {
+            timeout(saga, enrollment, now);
+        } else if (validated) {
+            enrollment.confirm(now);
+            saga.complete();
+            outbox.append(enrollment.getLearnerId(), AGGREGATE, enrollment.getId(),
+                    MessagingEventType.ENROLLMENT_CONFIRMED, reply.traceId(), payload(enrollment));
+        } else {
+            enrollment.reject(reply.reason(), now);
+            saga.compensate();
+            publishRejection(enrollment, reply.traceId(), reply.reason());
         }
+    }
+
+    /** Each scheduled candidate has an independent transaction. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void expire(UUID sagaId) {
+        EnrollmentSaga saga = sagas.findByIdForUpdate(sagaId).orElse(null);
+        if (saga == null || saga.getStatus() != SagaStatus.VALIDATING) {
+            return;
+        }
+        Instant now = Instant.now();
+        if (!saga.deadlineReached(now)) {
+            return;
+        }
+        Enrollment enrollment = enrollments.findById(saga.getEnrollmentId()).orElseThrow();
+        timeout(saga, enrollment, now);
+    }
+
+    private void timeout(EnrollmentSaga saga, Enrollment enrollment, Instant now) {
+        enrollment.reject(VALIDATION_TIMEOUT, now);
+        saga.fail();
+        publishRejection(enrollment, saga.getTraceId(), VALIDATION_TIMEOUT);
+    }
+
+    private void publishRejection(Enrollment enrollment, String traceId, String reason) {
+        outbox.append(enrollment.getLearnerId(), AGGREGATE, enrollment.getId(),
+                MessagingEventType.ENROLLMENT_REJECTED, traceId,
+                Map.of("enrollmentId", enrollment.getId(), "courseId", enrollment.getCourseId(),
+                        "learnerId", enrollment.getLearnerId(), "reason", reason));
     }
 
     private static Map<String, UUID> payload(Enrollment enrollment) {
