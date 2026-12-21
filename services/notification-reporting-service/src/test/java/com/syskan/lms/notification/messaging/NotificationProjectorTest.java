@@ -26,6 +26,7 @@ class NotificationProjectorTest extends MySqlTestBase {
     @Autowired NotificationRepository notifications;
     @Autowired CourseDirectory courses;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.syskan.lms.notification.application.NotificationPreferences preferences;
 
     private final EventEnvelopeDecoder decoder = new EventEnvelopeDecoder();
     private final UUID trainer = UUID.randomUUID();
@@ -38,6 +39,21 @@ class NotificationProjectorTest extends MySqlTestBase {
         jdbc.update("DELETE FROM processed_events");
         jdbc.update("DELETE FROM course_enrollment");
         jdbc.update("DELETE FROM course_projection");
+        jdbc.update("DELETE FROM notification_preferences");
+    }
+
+    @Test
+    void recipientsWhoTurnedATypeOffAreSkipped() {
+        UUID second = UUID.randomUUID();
+        courses.addEnrollment(UUID.randomUUID(), course, learner);
+        courses.addEnrollment(UUID.randomUUID(), course, second);
+        preferences.update(second, java.util.Map.of("COURSE_ARCHIVED", false));
+        preferences.update(learner, java.util.Map.of("REVIEW_POSTED", false));
+
+        assertThat(apply(course, "CourseArchived", Map.of("courseId", course, "trainerId", trainer,
+                "title", "Legacy SQL"))).isEqualTo(2);
+        assertThat(notifications.findAllByRecipientId(second, Pageable.unpaged())).isEmpty();
+        assertThat(only(learner).getType()).isEqualTo(NotificationType.COURSE_ARCHIVED);
     }
 
     @Test

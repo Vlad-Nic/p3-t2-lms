@@ -42,6 +42,15 @@ One Kafka listener reads `lms.enrollment.events`, `lms.assessment.events`, `lms.
 
 Other event types are ignored. Each event is claimed in `processed_events` (consumer `notification-events`) and notifications are unique per event and recipient, so redelivery creates nothing new. Transient failures retry 3 times, then go to `<topic>.DLT`; malformed events go straight to the DLT.
 
+## Notification preferences (P3-NT-003)
+
+Each user can turn notification types off. Every type is on until the user changes it.
+
+- `GET /api/v1/notifications/preferences` returns every type, e.g. `{"ENROLLMENT_CONFIRMED": true, "REVIEW_POSTED": false, ...}`
+- `PUT /api/v1/notifications/preferences` with only the types to change, e.g. `{"REVIEW_POSTED": false}`; an unknown type or a non-boolean value is 400 `INVALID_PREFERENCE`
+
+The event consumers check the recipient's preference before creating a notification, so a turned-off type is simply skipped (the event is still marked processed).
+
 ## Data owned
 
 | Table | Purpose |

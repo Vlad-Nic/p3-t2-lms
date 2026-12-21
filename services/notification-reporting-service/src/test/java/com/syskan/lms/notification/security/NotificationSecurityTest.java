@@ -88,6 +88,14 @@ class NotificationSecurityTest extends MySqlTestBase {
     }
 
     @Test
+    void preferencesNeedATokenAndUseItsSubject() throws Exception {
+        mvc.perform(get("/api/v1/notifications/preferences")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/notifications/preferences").with(as(UUID.randomUUID(), "TRAINER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.REVIEW_POSTED").value(true));
+    }
+
+    @Test
     void healthAndMetricsStayOpenForProbesAndPrometheus() throws Exception {
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
         mvc.perform(get("/actuator/prometheus"))

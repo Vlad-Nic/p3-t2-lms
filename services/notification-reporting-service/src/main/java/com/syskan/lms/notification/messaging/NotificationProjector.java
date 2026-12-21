@@ -1,5 +1,6 @@
 package com.syskan.lms.notification.messaging;
 
+import com.syskan.lms.notification.application.NotificationPreferences;
 import com.syskan.lms.notification.domain.Notification;
 import com.syskan.lms.notification.domain.NotificationType;
 import com.syskan.lms.notification.infrastructure.NotificationRepository;
@@ -23,13 +24,15 @@ public class NotificationProjector {
     private final CourseDirectory courses;
     private final NotificationRepository notifications;
     private final EventMetrics metrics;
+    private final NotificationPreferences preferences;
 
     public NotificationProjector(ProcessedEventStore processed, CourseDirectory courses,
-            NotificationRepository notifications, EventMetrics metrics) {
+            NotificationRepository notifications, EventMetrics metrics, NotificationPreferences preferences) {
         this.processed = processed;
         this.courses = courses;
         this.notifications = notifications;
         this.metrics = metrics;
+        this.preferences = preferences;
     }
 
     @Transactional
@@ -123,7 +126,8 @@ public class NotificationProjector {
 
     private int notify(LmsEvent event, UUID recipient, NotificationType type, String title, String body) {
         String source = event.eventId().toString();
-        if (notifications.existsBySourceEventIdAndRecipientId(source, recipient)) {
+        if (!preferences.isEnabled(recipient, type)
+                || notifications.existsBySourceEventIdAndRecipientId(source, recipient)) {
             return 0;
         }
         notifications.save(new Notification(recipient, type, title, body, source));
