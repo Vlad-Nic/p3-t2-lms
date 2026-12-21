@@ -26,11 +26,11 @@ class BaselineMigrationTest extends MySqlTestBase {
     }
 
     @Test
-    void flywayAppliedVersion1() {
+    void flywayAppliedAllMigrations() {
         String version = jdbc.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertThat(version).isEqualTo("1");
+        assertThat(version).isEqualTo("2");
     }
 
     @Test
@@ -55,11 +55,23 @@ class BaselineMigrationTest extends MySqlTestBase {
     }
 
     @Test
-    void sameEventCreatesOnlyOneNotification() {
+    void sameEventNotifiesARecipientOnlyOnce() {
         String eventId = UUID.randomUUID().toString();
-        insertNotification("REVIEW_POSTED", eventId);
+        String recipient = UUID.randomUUID().toString();
+        insertNotification("COURSE_ARCHIVED", eventId, recipient);
 
-        assertThatThrownBy(() -> insertNotification("REVIEW_POSTED", eventId)).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> insertNotification("COURSE_ARCHIVED", eventId, recipient))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void sameEventCanNotifySeveralRecipients() {
+        String eventId = UUID.randomUUID().toString();
+        insertNotification("COURSE_ARCHIVED", eventId, UUID.randomUUID().toString());
+        insertNotification("COURSE_ARCHIVED", eventId, UUID.randomUUID().toString());
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE source_event_id = ?",
+                Integer.class, eventId)).isEqualTo(2);
     }
 
     @Test
@@ -95,6 +107,16 @@ class BaselineMigrationTest extends MySqlTestBase {
     }
 
     @Test
+    void oldSingleColumnEventKeyIsGone() {
+        Integer keys = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.statistics "
+                        + "WHERE table_schema = DATABASE() AND table_name = 'notifications' "
+                        + "AND index_name = 'uk_notifications_source_event'",
+                Integer.class);
+        assertThat(keys).isZero();
+    }
+
+    @Test
     void recipientListingIndexExists() {
         Integer columns = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.statistics "
@@ -105,10 +127,14 @@ class BaselineMigrationTest extends MySqlTestBase {
     }
 
     private String insertNotification(String type, String sourceEventId) {
+        return insertNotification(type, sourceEventId, UUID.randomUUID().toString());
+    }
+
+    private String insertNotification(String type, String sourceEventId, String recipientId) {
         String id = UUID.randomUUID().toString();
         jdbc.update(
                 "INSERT INTO notifications (id, recipient_id, type, title, source_event_id) VALUES (?, ?, ?, ?, ?)",
-                id, UUID.randomUUID().toString(), type, "Enrollment confirmed", sourceEventId);
+                id, recipientId, type, "Enrollment confirmed", sourceEventId);
         return id;
     }
 

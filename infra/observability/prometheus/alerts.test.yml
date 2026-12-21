@@ -1,0 +1,59 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="review-service"}'
+        values: '1 1 0x40'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ServiceDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              job: review-service
+              severity: critical
+            exp_annotations:
+              summary: "review-service is down"
+              description: "Prometheus has not been able to scrape review-service for at least 1 minute."
+
+  - interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="review-service",status="500",uri="/api/v1/x"}'
+        values: '0+6x60'
+      - series: 'http_server_requests_seconds_count{job="review-service",status="200",uri="/api/v1/x"}'
+        values: '0+54x60'
+      - series: 'http_server_requests_seconds_count{job="notification-reporting-service",status="500",uri="/api/v1/y"}'
+        values: '0+1x60'
+      - series: 'http_server_requests_seconds_count{job="notification-reporting-service",status="200",uri="/api/v1/y"}'
+        values: '0+99x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              job: review-service
+              severity: critical
+            exp_annotations:
+              summary: "review-service 5xx rate above 5%"
+              description: "More than 5% of requests to review-service returned a server error over the last 5 minutes."
+
+  - interval: 15s
+    input_series:
+      - series: 'hikaricp_connections_pending{job="review-service",pool="HikariPool-1"}'
+        values: '0 0 3x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: DbPoolWaiting
+        exp_alerts:
+          - exp_labels:
+              job: review-service
+              severity: warning
+            exp_annotations:
+              summary: "review-service requests waiting for a DB connection"
+              description: "Requests in review-service have been waiting for a database connection for 2 minutes."

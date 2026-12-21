@@ -5,14 +5,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -45,14 +46,12 @@ public class Notification {
     @Column(name = "read_at")
     private Instant readAt;
 
-    @Column(name = "source_event_id", nullable = false, updatable = false, unique = true, length = 100)
+    @Column(name = "source_event_id", nullable = false, updatable = false, length = 100)
     private String sourceEventId;
 
-    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -64,6 +63,21 @@ public class Notification {
     private Long version;
 
     protected Notification() {
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = now();
+    }
+
+    static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public Notification(UUID recipientId, NotificationType type, String title, String body, String sourceEventId) {
@@ -86,7 +100,7 @@ public class Notification {
     public void markRead() {
         if (!read) {
             read = true;
-            readAt = Instant.now();
+            readAt = now();
         }
     }
 

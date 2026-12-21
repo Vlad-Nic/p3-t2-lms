@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -54,7 +55,12 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ApiError> error(HttpStatusCode status, String code, String message,
             HttpServletRequest request) {
-        ApiError body = new ApiError(Instant.now(), status.value(), code, message, request.getRequestURI(), null, List.of());
+        ApiError body = new ApiError(Instant.now(), status.value(), code, message, request.getRequestURI(), traceId(), List.of());
         return ResponseEntity.status(status).body(body);
+    }
+
+    static String traceId() {
+        String traceId = MDC.get("traceId");
+        return traceId != null ? traceId : MDC.get(RequestIdFilter.MDC_KEY);
     }
 }

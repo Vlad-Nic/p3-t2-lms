@@ -18,6 +18,7 @@ import com.syskan.lms.content.domain.Lesson;
 import com.syskan.lms.content.domain.ProgressStatus;
 import com.syskan.lms.content.domain.ResourceType;
 import com.syskan.lms.content.infrastructure.EnrollmentClient;
+import com.syskan.lms.content.security.ContentAccess;
 import com.syskan.lms.content.service.ContentService;
 import com.syskan.lms.content.common.exception.GlobalExceptionHandler;
 import com.syskan.lms.content.common.exception.ResourceNotFoundException;
@@ -42,6 +43,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -87,7 +89,13 @@ class ContentControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
 
-        ContentController controller = new ContentController(contentService, enrollmentClient);
+        ContentAccess contentAccess = mock(ContentAccess.class);
+
+        ContentController controller = new ContentController(
+                contentService,
+                enrollmentClient,
+                contentAccess
+        );
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())

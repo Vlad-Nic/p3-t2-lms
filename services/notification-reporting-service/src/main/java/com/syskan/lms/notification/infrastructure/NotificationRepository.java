@@ -12,7 +12,7 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     Page<Notification> findAllByRecipientId(UUID recipientId, Pageable pageable);
 
-    boolean existsBySourceEventId(String sourceEventId);
+    boolean existsBySourceEventIdAndRecipientId(String sourceEventId, UUID recipientId);
 
     long countByReadFalse();
 

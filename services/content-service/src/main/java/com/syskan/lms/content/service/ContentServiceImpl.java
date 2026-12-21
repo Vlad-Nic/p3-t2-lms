@@ -24,6 +24,7 @@ import com.syskan.lms.content.domain.event.LessonAddedEvent;
 import com.syskan.lms.content.domain.event.ModuleCreatedEvent;
 import com.syskan.lms.content.domain.event.ProgressUpdatedEvent;
 import com.syskan.lms.content.infrastructure.ContentEventPublisher;
+import org.springframework.context.ApplicationEventPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ public class ContentServiceImpl implements ContentService {
     private final LearnerProgressRepository learnerProgressRepository;
     private final LearningResourceRepository learningResourceRepository;
     private final ContentEventPublisher contentEventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     // Constructor injection for repository dependencies
     public ContentServiceImpl(
@@ -54,13 +56,14 @@ public class ContentServiceImpl implements ContentService {
     	    LessonRepository lessonRepository,
     	    LearnerProgressRepository learnerProgressRepository,
     	    LearningResourceRepository learningResourceRepository,
-    	    ContentEventPublisher contentEventPublisher
+    	    ContentEventPublisher contentEventPublisher, ApplicationEventPublisher applicationEventPublisher
     	) {
     	    this.courseModuleRepository = courseModuleRepository;
     	    this.lessonRepository = lessonRepository;
     	    this.learnerProgressRepository = learnerProgressRepository;
     	    this.learningResourceRepository = learningResourceRepository;
     	    this.contentEventPublisher = contentEventPublisher;
+    	    this.applicationEventPublisher = applicationEventPublisher;
     	}
 
     // --------------------------------------------------
@@ -188,15 +191,20 @@ public class ContentServiceImpl implements ContentService {
 
         // Validate the progress percentage
         if (progressPercent == null || progressPercent < 0 || progressPercent > 100) {
-
             throw new InvalidOperationException("Progress must be between 0 and 100.");
         }
 
         // Verify that the lesson exists
-        Lesson lesson = lessonRepository.findById(lessonId).orElseThrow(() -> new ResourceNotFoundException("Lesson not found: " + lessonId));
+        Lesson lesson = lessonRepository.findById(lessonId)
+            .orElseThrow(() -> new ResourceNotFoundException("Lesson not found: " + lessonId));
+
+        UUID courseId = lesson.getModule().getCourseId();
+        boolean wasCourseComplete = isCourseComplete(learnerId, courseId);
 
         // Find an existing progress record or create one
-        LearnerProgress progress = learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId).orElseGet(() -> new LearnerProgress(learnerId, lesson, learnerId.toString()));
+        LearnerProgress progress = learnerProgressRepository
+            .findByLearnerIdAndLesson_Id(learnerId, lessonId)
+            .orElseGet(() -> new LearnerProgress(learnerId, lesson, learnerId.toString()));
 
         Instant now = Instant.now();
 
@@ -204,7 +212,6 @@ public class ContentServiceImpl implements ContentService {
 
         // Update the progress status
         if (progressPercent == 100) {
-
             progress.setStatus(ProgressStatus.COMPLETED);
 
             if (progress.getStartedAt() == null) {
@@ -215,9 +222,7 @@ public class ContentServiceImpl implements ContentService {
                 progress.setCompletedAt(now);
             }
 
-        } 
-        else if (progressPercent > 0) {
-
+        } else if (progressPercent > 0) {
             progress.setStatus(ProgressStatus.IN_PROGRESS);
 
             if (progress.getStartedAt() == null) {
@@ -226,18 +231,13 @@ public class ContentServiceImpl implements ContentService {
 
             progress.setCompletedAt(null);
 
-        } 
-        else {
-
+        } else {
             progress.setStatus(ProgressStatus.NOT_STARTED);
-
             progress.setStartedAt(null);
             progress.setCompletedAt(null);
         }
 
         LearnerProgress saved = learnerProgressRepository.save(progress);
-
-        UUID courseId = lesson.getModule().getCourseId();
 
         ProgressUpdatedEvent event = new ProgressUpdatedEvent(
             learnerId,
@@ -252,12 +252,14 @@ public class ContentServiceImpl implements ContentService {
 
         if (saved.getStatus() == ProgressStatus.COMPLETED) {
             contentEventPublisher.publishLessonCompleted(event);
+        }
 
-            if (isCourseComplete(learnerId, courseId)) {
-                contentEventPublisher.publishCourseCompleted(
-                    new CourseCompletedEvent(learnerId, courseId, Instant.now())
-                );
-            }
+        boolean isCourseNowComplete = isCourseComplete(learnerId, courseId);
+
+        if (!wasCourseComplete && isCourseNowComplete) {
+            applicationEventPublisher.publishEvent(
+                new CourseCompletedEvent(learnerId, courseId, Instant.now())
+            );
         }
 
         return saved;
@@ -271,10 +273,16 @@ public class ContentServiceImpl implements ContentService {
     public LearnerProgress markComplete(UUID learnerId, UUID lessonId) {
 
         // Verify that the lesson exists
-        Lesson lesson = lessonRepository.findById(lessonId).orElseThrow(() -> new IllegalArgumentException("Lesson not found: " + lessonId));
+        Lesson lesson = lessonRepository.findById(lessonId)
+            .orElseThrow(() -> new IllegalArgumentException("Lesson not found: " + lessonId));
+
+        UUID courseId = lesson.getModule().getCourseId();
+        boolean wasCourseComplete = isCourseComplete(learnerId, courseId);
 
         // Retrieve existing progress or create a new record
-        LearnerProgress progress = learnerProgressRepository.findByLearnerIdAndLesson_Id(learnerId, lessonId).orElseGet(() -> new LearnerProgress(learnerId, lesson, learnerId.toString()));
+        LearnerProgress progress = learnerProgressRepository
+            .findByLearnerIdAndLesson_Id(learnerId, lessonId)
+            .orElseGet(() -> new LearnerProgress(learnerId, lesson, learnerId.toString()));
 
         Instant now = Instant.now();
 
@@ -292,8 +300,6 @@ public class ContentServiceImpl implements ContentService {
 
         LearnerProgress saved = learnerProgressRepository.save(progress);
 
-        UUID courseId = lesson.getModule().getCourseId();
-
         ProgressUpdatedEvent event = new ProgressUpdatedEvent(
             learnerId,
             lessonId,
@@ -306,8 +312,10 @@ public class ContentServiceImpl implements ContentService {
         contentEventPublisher.publishProgressUpdated(event);
         contentEventPublisher.publishLessonCompleted(event);
 
-        if (isCourseComplete(learnerId, courseId)) {
-            contentEventPublisher.publishCourseCompleted(
+        boolean isCourseNowComplete = isCourseComplete(learnerId, courseId);
+
+        if (!wasCourseComplete && isCourseNowComplete) {
+            applicationEventPublisher.publishEvent(
                 new CourseCompletedEvent(learnerId, courseId, Instant.now())
             );
         }
