@@ -4,30 +4,36 @@ Prometheus scrapes `/actuator/prometheus` on every service every 15 seconds. Gra
 
 ## Run locally
 
-1. Start the services you want to watch (`.\mvnw.cmd spring-boot:run` in each service folder).
-2. From the repo root:
+Observability joins the main stack's `lms` network and scrapes each service by its container name, so start the stack first.
+
+1. Add `GRAFANA_ADMIN_PASSWORD` to `infra/.env` (see `.env.example`). Compose refuses to start Grafana without it.
+2. From `infra/`:
 
    ```powershell
-   docker compose -f infra/compose/compose.observability.yml up -d
+   docker compose up --build -d
+   docker compose -f compose.observability.yml up -d
    ```
 
-3. Open Prometheus at http://localhost:9090/targets. Running services show **UP**; the rest show **DOWN** until they start.
-4. Open Grafana at http://localhost:3000, then **Dashboards > LMS > LMS Service Health**. Anyone can view; sign in as `admin` (password from `GRAFANA_ADMIN_PASSWORD`, default `admin` locally) to edit.
+3. Prometheus: http://localhost:9090/targets. Services that expose `/actuator/prometheus` show **UP**.
+4. Grafana: http://localhost:3000, then **Dashboards > LMS > LMS Service Health**. Anyone can view; sign in as `admin` with `GRAFANA_ADMIN_PASSWORD` to edit or use Explore.
+5. Jaeger: http://localhost:16686.
 
-Stop with `docker compose -f infra/compose/compose.observability.yml down` (add `-v` to wipe stored metrics).
+Stop with `docker compose -f compose.observability.yml down` (add `-v` to wipe stored metrics). Stop it before the main stack, since it uses the main stack's network.
 
 ## Ports scraped
 
-| Service | Port |
+| Service | Target |
 |---|---|
-| identity-service | 8081 |
-| course-service | 8082 |
-| content-service | 8083 |
-| enrollment-assessment-service | 8084 |
-| review-service | 8085 |
-| notification-reporting-service | 8086 |
+| identity-service | identity-service:8081 |
+| course-service | course-service:8082 |
+| content-service | content-service:8083 |
+| enrollment-assessment-service | enrollment-assessment-service:8084 |
+| review-service | review-service:8085 |
+| notification-reporting-service | notification-reporting-service:8086 |
 
-Prometheus reaches services on your machine through `host.docker.internal`. When the services move into the full compose stack, change the targets to their container names (for example `review-service:8085`).
+A service only shows UP once it has `spring-boot-starter-actuator`, `micrometer-registry-prometheus`, and `prometheus` in `management.endpoints.web.exposure.include`, with `/actuator/prometheus` reachable without a token inside the network. Right now that is review-service and notification-reporting-service.
+
+Services in the stack send traces to `http://jaeger:4318/v1/traces` (set with `OTLP_TRACING_ENDPOINT` in `docker-compose.yml`). A service run from your IDE or `spring-boot:run` uses the default `http://localhost:4318/v1/traces`, which Jaeger also publishes on your machine, but Prometheus won't scrape it.
 
 ## Dashboard panels
 
