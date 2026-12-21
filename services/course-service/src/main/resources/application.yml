@@ -49,6 +49,8 @@ lms:
     outbox:
       max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}
       retry-delay-ms: ${OUTBOX_RETRY_DELAY_MS:1000}
+      relay-enabled: ${OUTBOX_RELAY_ENABLED:${lms.messaging.kafka.listener-enabled}}
+      poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:1000}
 
 # ADR 0001: seed SQL files only run when explicitly enabled via app.seed.enabled=true.
 app:

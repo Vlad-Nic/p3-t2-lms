@@ -19,7 +19,11 @@ class ReviewServiceApplicationTest extends MySqlTestBase {
                 "--server.port=0",
                 "--spring.datasource.url=" + MYSQL.getJdbcUrl(),
                 "--spring.datasource.username=" + MYSQL.getUsername(),
-                "--spring.datasource.password=" + MYSQL.getPassword()
+                "--spring.datasource.password=" + MYSQL.getPassword(),
+                "--lms.outbox.enabled=false",
+                "--spring.kafka.template.observation-enabled=false",
+                "--spring.kafka.listener.observation-enabled=false",
+                "--management.tracing.export.enabled=false"
         };
         assertThatCode(() -> ReviewServiceApplication.main(args)).doesNotThrowAnyException();
     }

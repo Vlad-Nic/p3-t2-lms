@@ -22,22 +22,23 @@ class BaselineMigrationTest extends MySqlTestBase {
 
     @BeforeEach
     void emptyTables() {
+        jdbc.update("DELETE FROM outbox");
         jdbc.update("DELETE FROM reviews");
         jdbc.update("DELETE FROM eligibility_projection");
         jdbc.update("DELETE FROM processed_events");
     }
 
     @Test
-    void flywayAppliedVersion1() {
+    void flywayAppliedLatestVersion() {
         String version = jdbc.queryForObject(
                 "SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertThat(version).isEqualTo("1");
+        assertThat(version).isEqualTo("2");
     }
 
     @Test
     void everyTableHasTheCommonColumns() {
-        for (String table : new String[] {"reviews", "eligibility_projection", "processed_events"}) {
+        for (String table : new String[] {"reviews", "eligibility_projection", "processed_events", "outbox"}) {
             Integer columns = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() "
                             + "AND table_name = ? AND column_name IN ('id', 'created_at', 'updated_at', 'created_by', 'version')",

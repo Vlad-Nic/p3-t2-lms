@@ -33,7 +33,8 @@ class EnrollmentSagaConstraintTest {
         var enrollments = mock(EnrollmentRepository.class);
         var sagas = mock(EnrollmentSagaRepository.class);
         var writer = mock(OutboxWriter.class);
-        var service = new EnrollmentSagaService(enrollments, sagas, writer, 30000);
+        var service = new EnrollmentSagaService(enrollments, sagas, writer,
+                mock(com.syskan.lms.enrollment.infrastructure.CourseEnrollmentGate.class), 30000);
         UUID learner = UUID.randomUUID(), course = UUID.randomUUID();
         var constraint = mock(ConstraintViolationException.class);
         var failure = new DataIntegrityViolationException("constraint", constraint);

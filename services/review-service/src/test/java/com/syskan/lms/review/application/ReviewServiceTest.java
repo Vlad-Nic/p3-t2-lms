@@ -13,6 +13,7 @@ import com.syskan.lms.review.domain.Review;
 import com.syskan.lms.review.domain.ReviewModerationStatus;
 import com.syskan.lms.review.infrastructure.EligibilityProjectionRepository;
 import com.syskan.lms.review.infrastructure.ReviewRepository;
+import com.syskan.lms.review.messaging.ReviewEventOutbox;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +39,9 @@ class ReviewServiceTest {
     @Mock
     private EligibilityProjectionRepository eligibility;
 
+    @Mock
+    private ReviewEventOutbox events;
+
     private ReviewService service;
 
     private final UUID enrollmentId = UUID.randomUUID();
@@ -46,7 +50,7 @@ class ReviewServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ReviewService(reviews, eligibility);
+        service = new ReviewService(reviews, eligibility, events);
     }
 
     @Test
@@ -63,6 +67,7 @@ class ReviewServiceTest {
         assertThat(created.getRating()).isEqualTo(5);
         assertThat(created.getComment()).isEqualTo("Great course");
         assertThat(created.getModerationStatus()).isEqualTo(ReviewModerationStatus.VISIBLE);
+        verify(events).recordReviewCreated(created);
     }
 
     @Test
@@ -101,6 +106,7 @@ class ReviewServiceTest {
 
         assertApiError(() -> service.createReview(enrollmentId, learnerId, 5, null),
                 HttpStatus.CONFLICT, "REVIEW_DUPLICATE");
+        verify(events, never()).recordReviewCreated(any());
     }
 
     @Test

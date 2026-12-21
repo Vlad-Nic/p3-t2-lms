@@ -40,6 +40,8 @@ class EnrollmentSagaKafkaIntegrationTest extends MySqlTestBase {
     private static final String COMMANDS = "lms.saga.enrollment.commands";
     private static final String REPLIES = "lms.saga.enrollment.replies";
     private static final String EVENTS = "lms.enrollment.events";
+    private static final String COMPLETION = ContentCompletionDecoder.TOPIC;
+    private static final String COURSE_EVENTS = CourseLifecycleDecoder.TOPIC;
     private static final int PARTITIONS = 3;
     private static final Duration WAIT = Duration.ofSeconds(45);
 
@@ -65,6 +67,8 @@ class EnrollmentSagaKafkaIntegrationTest extends MySqlTestBase {
     @Autowired KafkaListenerEndpointRegistry registry;
     @Autowired EnrollmentSagaService service;
     @Autowired EnrollmentSagaRepository sagas;
+    @Autowired EnrollmentRepository enrollments;
+    @Autowired ContentCompletionDecoder completionDecoder;
     @Autowired OutboxRepository outbox;
     @Autowired OutboxPublicationService publication;
     @Autowired ProcessedEventRepository processed;
@@ -74,21 +78,32 @@ class EnrollmentSagaKafkaIntegrationTest extends MySqlTestBase {
     private final Set<UUID> learners = new HashSet<>(), replyIds = new HashSet<>();
     private Admin admin;
     private MessageListenerContainer listener;
+    private MessageListenerContainer completionListener;
+    private MessageListenerContainer lifecycleListener;
+    private final Set<UUID> courses = new HashSet<>();
 
     @BeforeAll
     void startListener() throws Exception {
         admin = Admin.create(Map.of("bootstrap.servers", KAFKA.getBootstrapServers()));
-        admin.createTopics(List.of(COMMANDS, REPLIES, REPLIES + ".DLT", EVENTS).stream()
+        admin.createTopics(List.of(COMMANDS, REPLIES, REPLIES + ".DLT", EVENTS,
+                COMPLETION, COMPLETION + ".DLT", COURSE_EVENTS, COURSE_EVENTS + ".DLT").stream()
                 .map(name -> new NewTopic(name, PARTITIONS, (short) 1)).toList())
                 .all().get(30, TimeUnit.SECONDS);
-        listener = registry.getListenerContainer("enrollment-course-replies");
-        assertThat(listener).isNotNull();
-        assertThat(listener.isRunning()).isFalse();
-        listener.start();
+        listener = start("enrollment-course-replies");
+        completionListener = start("enrollment-content-completion");
+        lifecycleListener = start("enrollment-course-lifecycle");
+    }
+
+    private MessageListenerContainer start(String id) {
+        MessageListenerContainer container = registry.getListenerContainer(id);
+        assertThat(container).isNotNull();
+        assertThat(container.isRunning()).isFalse();
+        container.start();
         await().atMost(WAIT).until(() -> {
-            var assigned = listener.getAssignedPartitions();
+            var assigned = container.getAssignedPartitions();
             return assigned != null && assigned.size() == PARTITIONS;
         });
+        return container;
     }
 
     @Test
@@ -97,9 +112,61 @@ class EnrollmentSagaKafkaIntegrationTest extends MySqlTestBase {
         exercise(false);
     }
 
+    @Test
+    void actualCompletionAndArchiveListenersEmitEventsAndDeadLetterInvalidMessages() throws Exception {
+        UUID course = UUID.randomUUID(), learner = UUID.randomUUID(), pendingLearner = UUID.randomUUID();
+        courses.add(course);
+        learners.add(learner);
+        learners.add(pendingLearner);
+        Instant confirmedAt = Instant.now().minusSeconds(5);
+        Enrollment enrollment = new Enrollment(learner, course, confirmedAt.minusSeconds(1));
+        enrollment.confirm(confirmedAt);
+        enrollments.saveAndFlush(enrollment);
+        var pending = service.request(pendingLearner, course, "request");
+        String completion = json.writeValueAsString(Map.of("learnerId", learner.toString(),
+                "courseId", course.toString(), "occurredAt", Instant.now().toString()));
+        var decoded = completionDecoder.decode(new ConsumerRecord<>(COMPLETION, 0, 0L,
+                learner.toString(), completion));
+        replyIds.add(decoded.eventId());
+        kafka.send(COMPLETION, learner.toString(), completion).get(20, TimeUnit.SECONDS);
+        kafka.send(COMPLETION, learner.toString(), completion).get(20, TimeUnit.SECONDS);
+        await().atMost(WAIT).untilAsserted(() -> {
+            assertThat(service.get(enrollment.getId(), learner, false).status()).isEqualTo(EnrollmentStatus.COMPLETED);
+            assertThat(processed.findByConsumerNameAndEventId(ContentCompletionProcessor.CONSUMER_NAME,
+                    decoded.eventId())).isPresent();
+        });
+        var complete = event(enrollment.getId(), "EnrollmentCompleted");
+        publication.publish(complete.getId());
+        assertThat(json.readTree(read(EVENTS, learner.toString(), "EnrollmentCompleted").value())
+                .path("payload").path("enrollmentId").asText()).isEqualTo(enrollment.getId().toString());
+
+        UUID archiveId = UUID.randomUUID();
+        replyIds.add(archiveId);
+        String archive = json.writeValueAsString(Map.of("eventId", archiveId.toString(),
+                "eventType", "CourseArchived", "schemaVersion", 1, "occurredAt", Instant.now().toString(),
+                "traceId", "archive-trace", "payload", Map.of("courseId", course.toString())));
+        kafka.send(COURSE_EVENTS, course.toString(), archive).get(20, TimeUnit.SECONDS);
+        kafka.send(COURSE_EVENTS, course.toString(), archive).get(20, TimeUnit.SECONDS);
+        await().atMost(WAIT).untilAsserted(() -> {
+            assertThat(service.get(pending.enrollmentId(), pendingLearner, false).status()).isEqualTo(EnrollmentStatus.REJECTED);
+            assertThat(processed.findByConsumerNameAndEventId(CourseLifecycleProcessor.CONSUMER_NAME, archiveId)).isPresent();
+        });
+        assertThat(service.get(enrollment.getId(), learner, false).status()).isEqualTo(EnrollmentStatus.COMPLETED);
+        publication.publish(event(pending.enrollmentId(), "EnrollmentRejected").getId());
+        assertThat(json.readTree(read(EVENTS, pendingLearner.toString(), "EnrollmentRejected").value())
+                .path("payload").path("reason").asText()).isEqualTo("COURSE_ARCHIVED");
+
+        String wrongKey = UUID.randomUUID().toString();
+        kafka.send(COMPLETION, wrongKey, completion).get(20, TimeUnit.SECONDS);
+        assertThat(read(COMPLETION + ".DLT", wrongKey, "").value()).isEqualTo(completion);
+        kafka.send(COURSE_EVENTS, wrongKey, archive).get(20, TimeUnit.SECONDS);
+        assertThat(read(COURSE_EVENTS + ".DLT", wrongKey, "CourseArchived").value()).isEqualTo(archive);
+    }
+
     private void exercise(boolean valid) throws Exception {
         UUID learner = UUID.randomUUID(), course = UUID.randomUUID();
         learners.add(learner);
+        courses.add(course);
         UUID enrollment = service.request(learner, course, "contract-trace").enrollmentId();
         var saga = sagas.findByEnrollmentId(enrollment).orElseThrow();
 
@@ -180,6 +247,8 @@ class EnrollmentSagaKafkaIntegrationTest extends MySqlTestBase {
     void shutdown() {
         try {
             if (listener != null) listener.stop();
+            if (completionListener != null) completionListener.stop();
+            if (lifecycleListener != null) lifecycleListener.stop();
             for (UUID replyId : replyIds) {
                 jdbc.update("DELETE FROM processed_events WHERE event_id = ?", replyId.toString());
             }
@@ -188,6 +257,7 @@ class EnrollmentSagaKafkaIntegrationTest extends MySqlTestBase {
                 jdbc.update("DELETE FROM saga_state WHERE created_by = ?", learner.toString());
                 jdbc.update("DELETE FROM enrollments WHERE learner_id = ?", learner.toString());
             }
+            for (UUID course : courses) jdbc.update("DELETE FROM course_enrollment_gate WHERE id = ?", course.toString());
         } finally {
             if (admin != null) admin.close(Duration.ofSeconds(5));
             KAFKA.stop();

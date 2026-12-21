@@ -82,6 +82,14 @@ public class Question extends BaseEntity {
         this.options = options;
         this.correctAnswers = correctAnswers;
         this.points = points;
+        if (source == QuestionSource.AI_DRAFT) status = QuestionStatus.DRAFT;
+    }
+
+    public void approve() {
+        if (source != QuestionSource.AI_DRAFT) {
+            throw new IllegalStateException("Only AI questions require approval");
+        }
+        status = QuestionStatus.APPROVED;
     }
 
     public void deactivate() { active = false; }
