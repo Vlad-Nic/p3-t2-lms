@@ -1,4 +1,4 @@
-# Observability (P3-OBS-002, P3-OBS-003)
+# Observability (P3-OBS-002, P3-OBS-003, P3-OBS-004)
 
 Prometheus scrapes `/actuator/prometheus` on every service every 15 seconds. Grafana loads the Prometheus data source and the **LMS Service Health** dashboard from files in this folder, so nothing is clicked together by hand.
 
@@ -70,6 +70,23 @@ With tracing on, every JSON log line inside a request carries `traceId` and `spa
 Jaeger keeps traces in memory, so they are gone after `docker compose down` or a restart.
 
 A service needs `spring-boot-starter-opentelemetry` and the `management.tracing` / `management.opentelemetry` block from review-service's `application.yml`.
+
+## Logs (P3-OBS-004)
+
+Every service writes one ECS JSON object per log line to stdout. Two pipelines ship those lines:
+
+- **Loki (always on):** Promtail discovers the main stack's containers through the Docker socket, parses each JSON line, and pushes it to Loki with `service`, `level` and `container` labels plus `traceId` and `requestId` as metadata. In Grafana open **Explore**, pick **Loki**, and query for example `{service="review-service"} |= "ERROR"` or `{container=~".+"} | json | traceId="<id>"`. A `traceId` links straight to Jaeger.
+- **ELK (stage profile):** Filebeat reads the container log files, keeps only the `lms` project, decodes the JSON under `lms.*`, and sends it through Logstash into Elasticsearch (`lms-logs-YYYY.MM.dd`). A one-shot `kibana-setup` container imports the **LMS logs** data view and the **LMS service logs** saved search.
+
+Filebeat reads Docker's `json-file` logs, so `docker-compose.yml` sets that logging driver (10 MB x 3 files per container) on every LMS service instead of relying on each machine's Docker default; Docker Desktop's default `local` driver can't be read from files.
+
+ELK needs about 2 GB of extra memory, so it only starts with the `stage` profile:
+
+```powershell
+docker compose -f compose.observability.yml --profile stage up -d
+```
+
+Kibana: http://localhost:5601, then **Discover** and open **LMS service logs**. The same log line shows up in Grafana (Loki) and Kibana within a few seconds.
 
 ## Changing the dashboard
 
