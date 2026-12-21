@@ -136,13 +136,18 @@ services:
   review-service:
     <<: *service
     build: ../services/review-service
-    depends_on: *needs-mysql
+    depends_on:
+      <<: *needs-mysql
+      kafka:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8085
       DB_URL: jdbc:mysql://mysql:3306/review_db
       DB_USERNAME: review_user
       DB_PASSWORD: ${REVIEW_DB_PASSWORD}
       OTLP_TRACING_ENDPOINT: http://jaeger:4318/v1/traces
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ENROLLMENT_EVENTS_ENABLED: "true"
 
   notification-reporting-service:
     <<: *service

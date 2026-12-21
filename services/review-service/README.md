@@ -41,6 +41,15 @@ Errors use the design doc's error body: `timestamp`, `status`, `code`, `message`
 
 Until identity-service publishes its JWKS, the caller comes from the gateway's `X-User-Id` and `X-User-Roles` headers. JWT validation and `@PreAuthorize` replace that afterwards (design doc section 3.4).
 
+## Messaging
+
+review-service consumes `EnrollmentCompleted` from `lms.enrollment.events` (key `learnerId`, MSG-001 envelope, `schemaVersion` 1) and writes one `eligibility_projection` row per enrollment. That row is what lets a learner post a review.
+
+- Other event types on the topic are ignored.
+- Each event is claimed in `processed_events` (consumer `review-eligibility`), so redelivery does nothing; a second event for the same enrollment is also skipped.
+- Transient failures retry 3 times, then go to `lms.enrollment.events.DLT`. Malformed or contract-breaking events go straight to the DLT.
+- The listener is off unless `ENROLLMENT_EVENTS_ENABLED=true` (set in `infra/docker-compose.yml`). Broker address: `KAFKA_BOOTSTRAP_SERVERS` (default `localhost:9092`).
+
 ## Data owned
 
 | Table | Purpose |
