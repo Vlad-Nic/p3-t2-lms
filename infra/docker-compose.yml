@@ -114,6 +114,7 @@ services:
       DB_USERNAME: content_user
       DB_PASSWORD: ${CONTENT_DB_PASSWORD}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      CLIENTS_ENROLLMENT_SERVICE_BASE_URL: http://enrollment-assessment-service:8084
 
   enrollment-assessment-service:
     <<: *service
