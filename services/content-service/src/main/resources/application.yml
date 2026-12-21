@@ -55,11 +55,13 @@ lms:
 app:
  kafka:
    topics:
-     module-created: content.module.created
-     lesson-added: content.lesson.added
-     progress-updated: content.progress.updated
-     lesson-completed: content.lesson.completed
-     course-completed: content.course.completed
+    module-created: content.module.created
+    lesson-added: content.lesson.added
+    progress-updated: content.progress.updated
+    lesson-completed: content.lesson.completed
+    course-completed: content.course.completed
+    course-published: course.published
+    course-archived: course.archived
 
 clients:
   course-service:
