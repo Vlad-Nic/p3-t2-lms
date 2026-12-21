@@ -1,6 +1,7 @@
 package com.syskan.lms.content.service;
 
 import com.syskan.lms.content.common.dto.CourseProgressResponse;
+import com.syskan.lms.content.common.dto.LessonContentResponse;
 import com.syskan.lms.content.common.dto.ModuleResponse;
 import com.syskan.lms.content.domain.CourseModule;
 import com.syskan.lms.content.domain.LearnerProgress;
@@ -50,4 +51,6 @@ public interface ContentService {
     Lesson updateLesson(UUID lessonId, String title, String description, boolean required);
 
     void deleteLesson(UUID lessonId);
+    
+    LessonContentResponse getLessonContent(UUID lessonId);
 }

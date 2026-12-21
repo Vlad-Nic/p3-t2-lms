@@ -2,6 +2,7 @@
 package com.syskan.lms.content;
 
 import com.syskan.lms.content.common.dto.CourseProgressResponse;
+import com.syskan.lms.content.common.dto.LessonContentResponse;
 import com.syskan.lms.content.common.dto.ModuleResponse;
 import com.syskan.lms.content.common.exception.InvalidOperationException;
 import com.syskan.lms.content.common.exception.ResourceNotFoundException;
@@ -700,4 +701,35 @@ class ContentServiceImplTest {
         assertEquals(2, m1.getPosition());
         verify(courseModuleRepository).saveAll(anyList());
     }
+    
+ // --------------------------------------------------
+ // 15. getLessonContent
+ // --------------------------------------------------
+
+ @Test
+ void getLessonContent_shouldReturnLessonContent() {
+     Lesson lesson = mock(Lesson.class);
+     when(lesson.getId()).thenReturn(lessonId);
+     when(lesson.getTitle()).thenReturn("Lesson Title");
+     when(lesson.getDescription()).thenReturn("Lesson Description");
+     when(lesson.getBodyText()).thenReturn("Lesson body text");
+
+     when(lessonRepository.findById(lessonId)).thenReturn(Optional.of(lesson));
+
+     LessonContentResponse response = contentService.getLessonContent(lessonId);
+
+     assertNotNull(response);
+     assertEquals(lessonId, response.getLessonId());
+     assertEquals("Lesson Title", response.getTitle());
+     assertEquals("Lesson Description", response.getDescription());
+     assertEquals("Lesson body text", response.getBodyText());
+ }
+
+ @Test
+ void getLessonContent_shouldThrowWhenLessonNotFound() {
+     when(lessonRepository.findById(lessonId)).thenReturn(Optional.empty());
+
+     assertThrows(ResourceNotFoundException.class,
+             () -> contentService.getLessonContent(lessonId));
+ }
 }

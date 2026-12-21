@@ -29,6 +29,20 @@ docker compose ps
 
 Put your own passwords in `.env`. It is git-ignored: never commit it or paste it in chat.
 
+## Dev seed users
+
+identity-service creates these at start-up in Compose (`DEV_SEED_ENABLED=true`). They all use the
+password `DEV_SEED_PASSWORD` from your `infra/.env`. Use the ids in other services' seed data.
+
+| Role | id (`sub` in the token) | email |
+|------|-------------------------|-------|
+| ADMIN | `10000000-0000-4000-8000-000000000001` | admin@lms.local |
+| TRAINER | `20000000-0000-4000-8000-000000000001` | trainer1@lms.local |
+| TRAINER | `20000000-0000-4000-8000-000000000002` | trainer2@lms.local |
+| LEARNER | `30000000-0000-4000-8000-000000000001` | learner1@lms.local |
+
+Never turn the seed on outside local dev.
+
 ## Try it
 
 ```powershell

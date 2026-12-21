@@ -2,6 +2,7 @@ package com.syskan.lms.content.service;
 
 
 import com.syskan.lms.content.common.dto.CourseProgressResponse;
+import com.syskan.lms.content.common.dto.LessonContentResponse;
 import com.syskan.lms.content.common.dto.LessonResponse;
 import com.syskan.lms.content.common.dto.ModuleResponse;
 import com.syskan.lms.content.common.dto.ProgressResponse;
@@ -503,5 +504,24 @@ public class ContentServiceImpl implements ContentService {
             .orElseThrow(() -> new ResourceNotFoundException("Lesson not found: " + lessonId));
 
         lessonRepository.delete(lesson);
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public LessonContentResponse getLessonContent(UUID lessonId) {
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "Lesson not found: " + lessonId
+                )
+            );
+
+        return new LessonContentResponse(
+            lesson.getId(),
+            lesson.getTitle(),
+            lesson.getDescription(),
+            lesson.getBodyText()
+        );
     }
 }
