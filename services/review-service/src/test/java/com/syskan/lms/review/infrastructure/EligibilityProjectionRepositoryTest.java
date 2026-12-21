@@ -46,7 +46,7 @@ class EligibilityProjectionRepositoryTest extends MySqlTestBase {
         assertThat(found.getLearnerId()).isEqualTo(saved.getLearnerId());
         assertThat(found.getCourseId()).isEqualTo(saved.getCourseId());
         assertThat(found.getCompletedAt()).isEqualTo(completedAt);
-        assertThat(found.getCreatedAt()).isNotNull();
+        assertThat(found.getCreatedAt()).isEqualTo(saved.getCreatedAt());
         assertThat(found.getUpdatedAt()).isNotNull();
         assertThat(found.getCreatedBy()).isEqualTo("system");
         assertThat(found.getVersion()).isZero();

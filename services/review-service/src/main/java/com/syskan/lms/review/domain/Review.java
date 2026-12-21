@@ -5,14 +5,15 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -49,11 +50,9 @@ public class Review {
     @Column(name = "moderated_at")
     private Instant moderatedAt;
 
-    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -65,6 +64,21 @@ public class Review {
     private Long version;
 
     protected Review() {
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = now();
+    }
+
+    static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public Review(UUID enrollmentId, UUID courseId, UUID learnerId, Integer rating, String comment) {
@@ -83,7 +97,7 @@ public class Review {
     public void moderate(ReviewModerationStatus status, UUID moderator) {
         this.moderationStatus = Objects.requireNonNull(status, "status is required");
         this.moderatedBy = Objects.requireNonNull(moderator, "moderator is required");
-        this.moderatedAt = Instant.now();
+        this.moderatedAt = now();
     }
 
     public UUID getId() {

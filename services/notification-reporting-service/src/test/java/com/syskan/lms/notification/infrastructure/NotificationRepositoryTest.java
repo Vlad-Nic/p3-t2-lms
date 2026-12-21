@@ -47,6 +47,8 @@ class NotificationRepositoryTest extends MySqlTestBase {
         assertThat(found.getUpdatedAt()).isNotNull();
         assertThat(found.getVersion()).isZero();
         assertThat(found.getType()).isEqualTo(NotificationType.ENROLLMENT_CONFIRMED);
+        assertThat(found.getCreatedAt()).isEqualTo(saved.getCreatedAt());
+        assertThat(found.getCreatedAt().getNano() % 1000).isZero();
     }
 
     @Test
@@ -64,14 +66,24 @@ class NotificationRepositoryTest extends MySqlTestBase {
     }
 
     @Test
-    void sameSourceEventCannotCreateTwoNotifications() {
+    void sameSourceEventCannotNotifyTheSameRecipientTwice() {
         Notification first = notifications.saveAndFlush(newNotification(recipientId, NotificationType.REVIEW_POSTED));
         Notification duplicate = new Notification(recipientId, NotificationType.REVIEW_POSTED, "Again", null,
                 first.getSourceEventId());
 
-        assertThat(notifications.existsBySourceEventId(first.getSourceEventId())).isTrue();
-        assertThat(notifications.existsBySourceEventId("unknown")).isFalse();
+        assertThat(notifications.existsBySourceEventIdAndRecipientId(first.getSourceEventId(), recipientId)).isTrue();
+        assertThat(notifications.existsBySourceEventIdAndRecipientId(first.getSourceEventId(), UUID.randomUUID())).isFalse();
+        assertThat(notifications.existsBySourceEventIdAndRecipientId("unknown", recipientId)).isFalse();
         assertThatThrownBy(() -> notifications.saveAndFlush(duplicate)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void oneSourceEventCanNotifyManyRecipients() {
+        String eventId = UUID.randomUUID().toString();
+        notifications.saveAndFlush(new Notification(recipientId, NotificationType.COURSE_ARCHIVED, "Archived", null, eventId));
+        notifications.saveAndFlush(new Notification(UUID.randomUUID(), NotificationType.COURSE_ARCHIVED, "Archived", null, eventId));
+
+        assertThat(notifications.count()).isEqualTo(2);
     }
 
     @Test
@@ -83,7 +95,7 @@ class NotificationRepositoryTest extends MySqlTestBase {
 
         Notification found = notifications.findById(saved.getId()).orElseThrow();
         assertThat(found.isRead()).isTrue();
-        assertThat(found.getReadAt()).isNotNull();
+        assertThat(found.getReadAt()).isEqualTo(saved.getReadAt());
         assertThat(updated.getVersion()).isEqualTo(1);
     }
 
