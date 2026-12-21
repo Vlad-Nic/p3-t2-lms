@@ -91,6 +91,8 @@ Every service writes one ECS JSON object per log line to stdout. Two pipelines s
 
 Filebeat reads Docker's `json-file` logs, so `docker-compose.yml` sets that logging driver (10 MB x 3 files per container) on every LMS service instead of relying on each machine's Docker default; Docker Desktop's default `local` driver can't be read from files.
 
+**Local development only.** Promtail and Filebeat mount the Docker socket (`/var/run/docker.sock`) and Filebeat reads `/var/lib/docker/containers`, which gives them access to every container on the machine; Elasticsearch runs with `xpack.security.enabled: false` (no login, no TLS), and Grafana allows anonymous viewing. That is fine on a developer PC where every port is bound to `127.0.0.1`, but a shared or production setup needs Elasticsearch security on, a scoped log shipper (or a logging driver) instead of the raw socket, and Grafana without anonymous access.
+
 ELK needs about 2 GB of extra memory, so it only starts with the `stage` profile:
 
 ```powershell
