@@ -488,3 +488,11 @@ Verify after extracting this patch with Java 25 and Docker Desktop:
 mvn "-Dtest=LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
 mvn clean verify
 ```
+
+
+## Cross-service integration verification
+
+See [Cross-Service-Integration.md](docs/Cross-Service-Integration.md) for the live
+Compose demo and full-stack regression script. The current Compose snapshot
+enables the four M4 enrollment/lifecycle flags; outside Compose they still
+default to false. Live AI and M6 notification consumption have separate prerequisites.
