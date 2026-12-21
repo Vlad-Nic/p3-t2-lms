@@ -97,8 +97,6 @@ services:
     build: ../services/identity-service
     depends_on:
       <<: *needs-mysql
-      kafka-init:
-        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8081
       DB_URL: jdbc:mysql://mysql:3306/identity_db
