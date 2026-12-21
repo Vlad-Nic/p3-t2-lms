@@ -92,14 +92,25 @@ services:
   course-service:
     <<: *service
     build: ../services/course-service
-    depends_on: *needs-mysql
+    depends_on:
+      <<: *needs-mysql
+      kafka:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8082
       DB_URL: jdbc:mysql://mysql:3306/course_db
       DB_USERNAME: course_user
       DB_PASSWORD: ${COURSE_DB_PASSWORD}
-      # Safe only because course-service is not published outside the Docker network.
-      COURSE_TRUST_GATEWAY: "true"
+      # course-service checks every JWT itself now (PR #25); no X-User header trust.
+      JWT_ISSUER: lms-identity-service
+      JWT_AUDIENCE: lms-api
+      JWKS_URI: http://identity-service:8081/.well-known/jwks.json
+      # Answers ValidateCourse from the enrollment saga and publishes course events (PR #30).
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_LISTENER_ENABLED: "true"
+      # DEV ONLY: demo courses owned by trainer1/trainer2 from the identity seed.
+      APP_SEED_ENABLED: "true"
+      APP_SEED_ENV: dev
 
   content-service:
     <<: *service
@@ -114,6 +125,9 @@ services:
       DB_USERNAME: content_user
       DB_PASSWORD: ${CONTENT_DB_PASSWORD}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Course owner lookup and the "is this learner enrolled?" check (PR #26).
+      COURSE_SERVICE_URL: http://course-service:8082
+      ENROLLMENT_SERVICE_URL: http://enrollment-assessment-service:8084
 
   enrollment-assessment-service:
     <<: *service
@@ -131,7 +145,14 @@ services:
       JWT_ISSUER: lms-identity-service
       JWKS_URI: http://identity-service:8081/.well-known/jwks.json
       COURSE_SERVICE_URL: http://course-service:8082
+      CONTENT_SERVICE_URL: http://content-service:8083
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Full enrollment flow in local Compose (PRs #24, #29): request, course reply,
+      # content completion and course archive. All four default to off outside Compose.
+      ENROLLMENT_REQUESTS_ENABLED: "true"
+      COURSE_REPLIES_ENABLED: "true"
+      CONTENT_COMPLETION_ENABLED: "true"
+      COURSE_LIFECYCLE_ENABLED: "true"
 
   review-service:
     <<: *service
