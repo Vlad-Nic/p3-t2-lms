@@ -9,7 +9,8 @@ import org.testcontainers.utility.DockerImageName;
 @TestPropertySource(properties = {
         "lms.outbox.enabled=false",
         "spring.kafka.template.observation-enabled=false",
-        "spring.kafka.listener.observation-enabled=false"
+        "spring.kafka.listener.observation-enabled=false",
+        "management.tracing.export.enabled=false"
 })
 public abstract class MySqlTestBase {
 
