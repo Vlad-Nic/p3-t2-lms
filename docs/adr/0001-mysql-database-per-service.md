@@ -7,10 +7,9 @@
 
 ## Context
 
-The instructor's Project 3 design instructions gives each microservice its own database. Project 2 use one shared MySQL schema for all modules, with numeric ids and foreign keys between modules.
+The instructor's Project 3 design instructions give each microservice its own database. Project 2 used one shared MySQL schema for all modules, with numeric ids and foreign keys between modules.
 
-The team already knows MySQL from Project 2, so with the instructor's agreement we keep MySQL.
-All the other data rules from the design stay the same.
+Keeping MySQL was a team decision based on our experience with it in Project 2.
 
 ## Decision
 
@@ -53,7 +52,6 @@ All the other data rules from the design stay the same.
 - Developers and CI need Docker for the tests.
 
 ## Alternatives considered
-
-- **MySQL:** not chosen. The team's experience and the Project 2 tooling are MySQL.
+- **PostgreSQL, as in the design:** not chosen. The team's experience and the Project 2 tooling are MySQL.
 - **Keep one shared database (Project 2 style):** not chosen. It breaks service independence, which is the goal of Project 3.
 - **UUIDs as `BINARY(16)`:** smaller and faster, but unreadable without conversion functions. Not chosen.

@@ -1,0 +1,91 @@
+spring:
+  task:
+    scheduling:
+      # Outbox sends may wait for broker acknowledgment; expiry polling must not share one worker.
+      pool:
+        size: 2
+  application:
+    name: enrollment-assessment-service
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/enrollment_assessment_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_uuid_jdbc_type: CHAR
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        "[enable.idempotence]": true
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      group-id: enrollment-assessment-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        "[allow.auto.create.topics]": false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+
+server:
+  port: ${PORT:8084}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Provisional local URLs; align these with the identity and course service owners.
+lms:
+  enrollment:
+    # Enable only once course-service replies and gateway routing are ready; keep the timeout worker on.
+    requests-enabled: ${ENROLLMENT_REQUESTS_ENABLED:false}
+  saga:
+    validation-timeout-ms: ${SAGA_VALIDATION_TIMEOUT_MS:30000}
+    timeout-enabled: ${SAGA_TIMEOUT_ENABLED:true}
+    timeout-batch-size: ${SAGA_TIMEOUT_BATCH_SIZE:20}
+    timeout-poll-delay-ms: ${SAGA_TIMEOUT_POLL_DELAY_MS:1000}
+  messaging:
+    # Enable when the course consumer and source/DLT topics are deployed.
+    course-replies-enabled: ${COURSE_REPLIES_ENABLED:false}
+    retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
+  outbox:
+    # Initial send plus three retries by default.
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}
+    enabled: ${OUTBOX_ENABLED:true}
+    batch-size: ${OUTBOX_BATCH_SIZE:20}
+    poll-delay-ms: ${OUTBOX_POLL_DELAY_MS:1000}
+    retry-delay-ms: ${OUTBOX_RETRY_DELAY_MS:5000}
+    ack-timeout-ms: ${OUTBOX_ACK_TIMEOUT_MS:15000}
+  security:
+    issuer: ${JWT_ISSUER:lms-identity-service}
+    jwk-set-uri: ${JWKS_URI:http://identity-service:8081/.well-known/jwks.json}
+  clients:
+    course-base-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+    course-detail-path: /api/v1/courses/{id}

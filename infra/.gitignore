@@ -1,0 +1,4 @@
+# Real local secrets stay on your PC.
+.env
+secrets/*
+!secrets/.gitkeep

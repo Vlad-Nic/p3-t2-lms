@@ -26,11 +26,20 @@
     <!-- Step 6 started with only Spring core and the test tools.
          Step 7 adds the database: JDBC, Flyway (migrations), the MySQL driver and Testcontainers.
          Step 8 swaps plain JDBC for Spring Data JPA (it still includes JDBC and JdbcTemplate).
-         Web is added in the step that first needs it. -->
+         Step 10 adds Spring MVC and Bean Validation. -->
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- Step 11: validate bearer JWTs here, not only at the API Gateway. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
         <!-- Step 8: Spring Data JPA (Hibernate) maps the tables to Java classes.
              It also brings the connection pool and JdbcTemplate that Step 7 used. -->
@@ -56,6 +65,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Step 11: create authenticated JWT requests in controller/security tests. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- Step 7: Testcontainers starts a real MySQL in Docker for the tests (no H2, design §7.1). -->
