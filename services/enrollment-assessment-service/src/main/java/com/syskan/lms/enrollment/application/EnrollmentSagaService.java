@@ -29,9 +29,10 @@ public class EnrollmentSagaService implements CourseReplyHandler {
     private final EnrollmentSagaRepository sagas;
     private final OutboxWriter outbox;
     private final long validationTimeoutMs;
+    private final CourseEnrollmentGate courseGate;
 
     public EnrollmentSagaService(EnrollmentRepository enrollments, EnrollmentSagaRepository sagas,
-                                 OutboxWriter outbox,
+                                 OutboxWriter outbox, CourseEnrollmentGate courseGate,
                                  @Value("${lms.saga.validation-timeout-ms}") long validationTimeoutMs) {
         if (validationTimeoutMs < 1) {
             throw new IllegalArgumentException("Saga validation timeout must be positive");
@@ -40,11 +41,16 @@ public class EnrollmentSagaService implements CourseReplyHandler {
         this.enrollments = enrollments;
         this.sagas = sagas;
         this.outbox = outbox;
+        this.courseGate = courseGate;
     }
 
     /** Enrollment, saga and both events are committed together, before the response is returned. */
     @Transactional
     public EnrollmentResponse request(UUID learnerId, UUID courseId, String traceId) {
+        if (courseGate.lockAndIsArchived(courseId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_ARCHIVED",
+                    "Archived courses do not accept new enrollments");
+        }
         if (enrollments.existsByLearnerIdAndCourseIdAndStatusIn(learnerId, courseId, LIVE)) {
             throw duplicate();
         }
@@ -100,6 +106,8 @@ public class EnrollmentSagaService implements CourseReplyHandler {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void handle(CourseValidationReply reply) {
+        // Same lock order as archive: course gate, saga, enrollment.
+        courseGate.lockAndIsArchived(reply.courseId());
         EnrollmentSaga saga = sagas.findByIdForUpdate(reply.sagaId()).orElseThrow(() ->
                 new InvalidMessagingEventException("Unknown enrollment saga"));
         if (!saga.getEnrollmentId().equals(reply.enrollmentId())) {
@@ -144,6 +152,36 @@ public class EnrollmentSagaService implements CourseReplyHandler {
             saga.compensate();
             publishRejection(enrollment, reply.traceId(), reply.reason());
         }
+    }
+
+    /**
+     * Retirement is not deletion: preserve confirmed/completed enrollments.
+     * Reject all pending sagas and prevent future requests for this course.
+     * The event claim, course gate and outcome outbox rows share a transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void archive(UUID courseId, Instant occurredAt, String traceId) {
+        if (courseGate.lockAndIsArchived(courseId)) return;
+        courseGate.markArchived(courseId, occurredAt);
+        for (UUID sagaId : courseGate.pendingSagaIds(courseId)) {
+            EnrollmentSaga saga = sagas.findByIdForUpdate(sagaId).orElseThrow();
+            // Expiry may have won the saga lock since the candidate scan.
+            if (saga.getStatus() == SagaStatus.VALIDATING) {
+                Enrollment enrollment = enrollments.findByIdForUpdate(saga.getEnrollmentId()).orElseThrow();
+                Instant now = Instant.now();
+                if (saga.deadlineReached(now)) {
+                    timeout(saga, enrollment, now);
+                } else {
+                    rejectArchived(saga, enrollment, now, traceId);
+                }
+            }
+        }
+    }
+
+    private void rejectArchived(EnrollmentSaga saga, Enrollment enrollment, Instant now, String traceId) {
+        enrollment.reject("COURSE_ARCHIVED", now);
+        saga.compensate();
+        publishRejection(enrollment, traceId, "COURSE_ARCHIVED");
     }
 
     /** Each scheduled candidate has an independent transaction. */

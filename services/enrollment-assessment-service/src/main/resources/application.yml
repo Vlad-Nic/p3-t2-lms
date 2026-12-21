@@ -74,6 +74,8 @@ lms:
   messaging:
     # Enable when the course consumer and source/DLT topics are deployed.
     course-replies-enabled: ${COURSE_REPLIES_ENABLED:false}
+    content-completion-enabled: ${CONTENT_COMPLETION_ENABLED:false}
+    course-lifecycle-enabled: ${COURSE_LIFECYCLE_ENABLED:false}
     retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
   outbox:
     # Initial send plus three retries by default.

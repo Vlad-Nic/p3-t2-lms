@@ -268,3 +268,111 @@ Separate MySQL tests exercise the default deadline, timeout rollback/recovery,
 concurrent expiry and late replies without sleeping for 30 seconds.
 Test background workers are disabled except when explicitly driven, and test
 topics and rows are isolated from the running Compose stack.
+
+## Stage 7A — outgoing lifecycle events and enrollment eligibility
+
+- Every successfully graded attempt (pass or fail) appends an AssessmentGraded
+  event to the transactional outbox, keyed by learnerId. Validation failure
+  creates neither an attempt nor an event. The relay publishes after commit.
+  Submission locks the confirmed enrollment to serialize with completion.
+- V6 adds nullable completed_at without changing any merged migration.
+  Enrollment.complete is CONFIRMED-only and preserves decided_at.
+  EnrollmentLifecycleService.complete locks the enrollment and atomically
+  saves the transition and one EnrollmentCompleted outbox event.
+  Repeated, missing or non-confirmed enrollments are no-ops. The method is
+  an internal application operation, not an externally callable HTTP API.
+  Stage 7B must validate and correlate a trusted content completion message
+  before calling it. No automatic completion from a passing assessment.
+- Proposed M3 HTTP contract (confirm with M3 before integration):
+  GET /api/v1/courses/{courseId}/enrollments/me, LEARNER Bearer JWT,
+  200 {"enrolled":true} only for CONFIRMED or COMPLETED; false for other
+  statuses or no enrollment. The JWT subject, not an arbitrary learnerId
+  or forwarded header, determines the learner. Missing authentication is 401,
+  wrong role is 403, malformed course UUID is 400.
+  The existing gateway route already matches this path.
+- Verify MSG-001 payload agreement with notification/reporting and review owners.
+  Incoming content/course lifecycle listeners and actual cross-service completion
+  are Stage 7B; the existing enrollment rollout flags are unchanged.
+
+Run the focused tests and then the full gate with Java 25 and Docker Desktop:
+```powershell
+mvn "-Dtest=DomainRulesTest,EnrollmentLifecycleIntegrationTest,EnrollmentApiIntegrationTest,AssessmentCommitIntegrationTest" test
+mvn clean verify
+```
+
+## Stage 7B — incoming lifecycle integration
+
+### Content completion (Module 3)
+
+The current content-service snapshot publishes flat JSON on
+`content.course.completed`, keyed by learnerId:
+
+```json
+{"learnerId":"30000000-0000-4000-8000-000000000001",
+ "courseId":"89af736b-1d66-4576-bf80-8825a9575431",
+ "occurredAt":"2026-12-20T12:00:00Z"}
+```
+
+The decoder also accepts Jackson Instant epoch **seconds** with fractional
+nanoseconds (not milliseconds). It rejects invalid keys and timestamps.
+Because the producer lacks a stable eventId/traceId, the consumer derives a
+deterministic UUID from the normalized topic, learner, course and occurrence
+time and uses that UUID without hyphens as a fallback trace ID. A later
+duplicate with a different timestamp is prevented from emitting another
+EnrollmentCompleted by the locked CONFIRMED-only domain transition.
+The processed-event claim, enrollment state and outgoing event commit
+together. Missing, non-confirmed and older-than-confirmation events are
+acknowledged without mutation. Lesson-completed events and a passing quiz
+alone are not sufficient to complete a course.
+
+**Do not enable CONTENT_COMPLETION_ENABLED until M3 confirms the wire
+format and ensures completion is published only after a committed and
+authorized progress update, preferably via a transactional outbox.
+The inspected M3 publisher sends before commit and may repeat completion
+messages.** The timestamp guard does not prove which enrollment produced a
+message; a producer-supplied enrollmentId and stable eventId are preferred
+for a future contract revision, especially if re-enrollment/reset is added.
+
+### Course archival (Module 2)
+
+Agreed behavior: archive retires the course for new admissions, rejects
+pending validation sagas using COURSE_ARCHIVED (or VALIDATION_TIMEOUT if
+their deadline already elapsed), and retains confirmed/completed records.
+Existing confirmed enrollments preserve Module 4 access and can complete.
+V7 adds a local course gate (id = courseId); requests, archive and validation
+replies serialize on the same per-course row, with saga locks acquired
+after the course gate. A timed-out saga stays terminal. Following the
+archive transaction, new enrollment requests return 409 COURSE_ARCHIVED,
+and late replies cannot resurrect rejected enrollments. Until Module 4
+receives archive, the normal M2 validation is still required.
+
+Proposed M2 contract: `lms.course.events`, key courseId, standard version-1
+envelope, CourseArchived with payload.courseId; CoursePublished on the
+shared topic is validated and ignored (archive is terminal).
+Module 2 must confirm and implement this producer before rollout. The
+archive claim, projection and pending rejection outbox records are atomic.
+The per-course lock and all-pending transaction are a deliberate small LMS
+tradeoff; very large course cohorts may need batched reconciliation later.
+
+### Rollout checklist
+
+- Both `CONTENT_COMPLETION_ENABLED` and `COURSE_LIFECYCLE_ENABLED` default
+  to false. Existing enrollment request/reply flags are unchanged.
+- Confirm M3's committed publish and authorization, and M2's archive wire
+  contract and validation responder. Coordinate M3's enrollment-check endpoint.
+- Provision source and matching-partition DLT topics:
+  `content.course.completed`, `content.course.completed.DLT`,
+  `lms.course.events`, `lms.course.events.DLT`. Do not recreate or silently
+  change existing partitions. The shared Kafka error handler retries transient
+  failures three times, then sends to DLT; malformed events go directly to DLT.
+- Ensure Compose explicitly passes the flags to M4 before enabling;
+  coordinate any shared infra changes with the platform owner.
+- No shared infra or other service code is changed by this batch.
+- Verify actual cross-service behavior after the owners deliver their changes.
+  Broker integration tests simulate M2/M3 producers, not deployed services.
+
+Focused tests, then full gate (Java 25, Docker Desktop):
+```powershell
+mvn "-Dtest=ContentCompletionDecoderTest,CourseLifecycleDecoderTest,ContentCompletionIntegrationTest,CourseLifecycleIntegrationTest,EnrollmentSagaKafkaIntegrationTest" test
+mvn clean verify
+```
