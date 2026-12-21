@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 import com.syskan.lms.content.common.exception.ApiException;
 import com.syskan.lms.content.common.exception.ResourceNotFoundException;
 import com.syskan.lms.content.domain.CourseModule;
-import com.syskan.lms.content.domain.Lesson;
 import com.syskan.lms.content.infrastructure.CourseClient;
 import com.syskan.lms.content.infrastructure.CourseModuleRepository;
 import com.syskan.lms.content.infrastructure.EnrollmentClient;
@@ -60,9 +59,8 @@ public class ContentAccess {
     }
 
     public UUID requireExistingLesson(UUID lessonId) {
-        Lesson lesson = lessonRepository.findById(lessonId)
+        return lessonRepository.findCourseIdByLessonId(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found: " + lessonId));
-        return lesson.getModule().getCourseId();
     }
 
     public void requireCourseManager(UUID courseId, JwtAuthenticationToken auth) {
@@ -107,16 +105,12 @@ public class ContentAccess {
         requireCourseManager(courseId, auth);
     }
 
-    public void requireLearnerSelfOrAdmin(UUID learnerId, JwtAuthenticationToken auth) {
-        if (isAdmin(auth)) {
-            return;
-        }
-
+    public void requireLearnerSelf(UUID learnerId, JwtAuthenticationToken auth) {
         if (!userId(auth).equals(learnerId)) {
             throw new ApiException(
                     HttpStatus.FORBIDDEN,
                     "LEARNER_SELF_REQUIRED",
-                    "You may only access your own learner progress"
+                    "Learners may only update their own progress"
             );
         }
     }
@@ -148,12 +142,11 @@ public class ContentAccess {
                         "Only the course owner may view this course as trainer"
                 );
             }
-
             return;
         }
 
         if (isLearner(auth)) {
-            requireLearnerSelfOrAdmin(learnerId, auth);
+            requireLearnerSelf(learnerId, auth);
             requireEnrollment(courseId, auth);
             return;
         }
@@ -176,7 +169,6 @@ public class ContentAccess {
                         "Only the course owner may view this course as trainer"
                 );
             }
-
             return;
         }
 
@@ -186,5 +178,20 @@ public class ContentAccess {
         }
 
         throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied");
+    }
+
+    public void requireLearnerProgressUpdateAccess(UUID learnerId, UUID lessonId, JwtAuthenticationToken auth) {
+        if (!isLearner(auth)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "LEARNER_REQUIRED",
+                    "Only enrolled learners may update lesson progress"
+            );
+        }
+
+        requireLearnerSelf(learnerId, auth);
+
+        UUID courseId = requireExistingLesson(lessonId);
+        requireEnrollment(courseId, auth);
     }
 }

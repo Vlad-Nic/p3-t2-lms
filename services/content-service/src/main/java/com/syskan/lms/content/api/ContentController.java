@@ -50,10 +50,6 @@ public class ContentController {
         this.contentAccess = contentAccess;
     }
 
-    // --------------------------------------------------
-    // 1. GET COURSE CONTENT
-    // --------------------------------------------------
-
     @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
     @GetMapping("/courses/{courseId}/content")
     public ResponseEntity<List<ModuleResponse>> getCourseContent(
@@ -63,10 +59,6 @@ public class ContentController {
         contentAccess.requireCourseContentAccess(courseId, auth);
         return ResponseEntity.ok(contentService.getCourseContent(courseId));
     }
-
-    // --------------------------------------------------
-    // 2. CREATE MODULE
-    // --------------------------------------------------
 
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @PostMapping("/courses/{courseId}/modules")
@@ -87,10 +79,6 @@ public class ContentController {
         return ResponseEntity.status(201).body(convertToModuleResponse(module));
     }
 
-    // --------------------------------------------------
-    // 3. REORDER MODULES
-    // --------------------------------------------------
-
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @PutMapping("/courses/{courseId}/modules/reorder")
     public ResponseEntity<List<ModuleResponse>> reorderModules(
@@ -108,10 +96,6 @@ public class ContentController {
 
         return ResponseEntity.ok(response);
     }
-
-    // --------------------------------------------------
-    // 4. ADD LESSON
-    // --------------------------------------------------
 
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @PostMapping("/modules/{moduleId}/lessons")
@@ -156,11 +140,7 @@ public class ContentController {
         return ResponseEntity.status(201).body(convertToResourceResponse(resource));
     }
 
-    // --------------------------------------------------
-    // 5. UPDATE LEARNER PROGRESS
-    // --------------------------------------------------
-
-    @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
+    @PreAuthorize("hasRole('LEARNER')")
     @PutMapping("/learners/{learnerId}/lessons/{lessonId}/progress")
     public ResponseEntity<ProgressResponse> updateProgress(
             @PathVariable UUID learnerId,
@@ -168,8 +148,7 @@ public class ContentController {
             @Valid @RequestBody ProgressRequest request,
             JwtAuthenticationToken auth
     ) {
-        UUID courseId = contentAccess.requireExistingLesson(lessonId);
-        contentAccess.requireCourseViewAccess(learnerId, courseId, auth);
+        contentAccess.requireLearnerProgressUpdateAccess(learnerId, lessonId, auth);
 
         LearnerProgress progress = contentService.updateProgress(learnerId, lessonId, request.getProgressPercent());
         synchronizeEnrollmentCompletion(learnerId, lessonId);
@@ -177,29 +156,20 @@ public class ContentController {
         return ResponseEntity.ok(convertToProgressResponse(progress));
     }
 
-    // --------------------------------------------------
-    // 6. MARK LESSON COMPLETE
-    // --------------------------------------------------
-
-    @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
+    @PreAuthorize("hasRole('LEARNER')")
     @PostMapping("/learners/{learnerId}/lessons/{lessonId}/complete")
     public ResponseEntity<ProgressResponse> markComplete(
             @PathVariable UUID learnerId,
             @PathVariable UUID lessonId,
             JwtAuthenticationToken auth
     ) {
-        UUID courseId = contentAccess.requireExistingLesson(lessonId);
-        contentAccess.requireCourseViewAccess(learnerId, courseId, auth);
+        contentAccess.requireLearnerProgressUpdateAccess(learnerId, lessonId, auth);
 
         LearnerProgress progress = contentService.markComplete(learnerId, lessonId);
         synchronizeEnrollmentCompletion(learnerId, lessonId);
 
         return ResponseEntity.ok(convertToProgressResponse(progress));
     }
-
-    // --------------------------------------------------
-    // 7. CHECK COURSE COMPLETION
-    // --------------------------------------------------
 
     @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
     @GetMapping("/learners/{learnerId}/courses/{courseId}/completion")
@@ -214,10 +184,6 @@ public class ContentController {
         return ResponseEntity.ok(completed);
     }
 
-    // --------------------------------------------------
-    // 8. GET COURSE PROGRESS
-    // --------------------------------------------------
-
     @PreAuthorize("hasAnyRole('LEARNER', 'TRAINER', 'ADMIN')")
     @GetMapping("/learners/{learnerId}/courses/{courseId}/progress")
     public ResponseEntity<CourseProgressResponse> getCourseProgress(
@@ -228,10 +194,6 @@ public class ContentController {
         contentAccess.requireCourseViewAccess(learnerId, courseId, auth);
         return ResponseEntity.ok(contentService.getCourseProgress(learnerId, courseId));
     }
-
-    // --------------------------------------------------
-    // 9. UPDATE MODULE
-    // --------------------------------------------------
 
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @PutMapping("/modules/{moduleId}")
@@ -251,10 +213,6 @@ public class ContentController {
         return ResponseEntity.ok(convertToModuleResponse(module));
     }
 
-    // --------------------------------------------------
-    // 10. DELETE MODULE
-    // --------------------------------------------------
-
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @DeleteMapping("/modules/{moduleId}")
     public ResponseEntity<Void> deleteModule(
@@ -267,10 +225,6 @@ public class ContentController {
 
         return ResponseEntity.noContent().build();
     }
-
-    // --------------------------------------------------
-    // 11. UPDATE LESSON
-    // --------------------------------------------------
 
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @PutMapping("/lessons/{lessonId}")
@@ -291,10 +245,6 @@ public class ContentController {
         return ResponseEntity.ok(convertToLessonResponse(lesson));
     }
 
-    // --------------------------------------------------
-    // 12. DELETE LESSON
-    // --------------------------------------------------
-
     @PreAuthorize("hasAnyRole('TRAINER', 'ADMIN')")
     @DeleteMapping("/lessons/{lessonId}")
     public ResponseEntity<Void> deleteLesson(
@@ -308,20 +258,12 @@ public class ContentController {
         return ResponseEntity.noContent().build();
     }
 
-    // --------------------------------------------------
-    // 13. INTERNAL LESSON CONTENT
-    // --------------------------------------------------
-
     @GetMapping("/internal/lessons/{lessonId}/content")
     public ResponseEntity<LessonContentResponse> getLessonContent(
             @PathVariable UUID lessonId
     ) {
         return ResponseEntity.ok(contentService.getLessonContent(lessonId));
     }
-
-    // --------------------------------------------------
-    // HELPERS
-    // --------------------------------------------------
 
     private ModuleResponse convertToModuleResponse(CourseModule module) {
         List<LessonResponse> lessons = module.getLessons().stream()

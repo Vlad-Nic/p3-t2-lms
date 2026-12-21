@@ -60,3 +60,9 @@ app:
      progress-updated: content.progress.updated
      lesson-completed: content.lesson.completed
      course-completed: content.course.completed
+
+clients:
+  course-service:
+    base-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+  enrollment-service:
+    base-url: ${ENROLLMENT_SERVICE_URL:http://localhost:8084}
