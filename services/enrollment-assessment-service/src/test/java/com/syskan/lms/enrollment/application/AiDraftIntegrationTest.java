@@ -30,6 +30,7 @@ class AiDraftIntegrationTest extends MySqlTestBase {
     @Autowired QuestionService questions;
     @Autowired AiDraftService service;
     @Autowired AiDraftParser parser;
+    @Autowired AiDependencyGuard guard;
     @Autowired MockMvc mvc;
     @MockitoBean LessonContentClient content;
     @MockitoBean SpringAiQuestionGenerator generator;
@@ -91,7 +92,7 @@ class AiDraftIntegrationTest extends MySqlTestBase {
         when(content.get(lesson,"trainer")).thenReturn(new LessonContentClient.LessonContent(lesson,course,"Java bytecode"));
         when(generator.generate("Java bytecode",1)).thenReturn("not json");
         assertThatThrownBy(() -> service.draft(a,trainer,lesson,1,"trainer")).isInstanceOf(ApiException.class);
-        var disabled = new AiDraftService(assessments,questions,content,generator,parser,false);
+        var disabled = new AiDraftService(assessments,questions,content,generator,parser,guard,false);
         assertThatThrownBy(() -> disabled.draft(a,trainer,lesson,1,"trainer")).isInstanceOf(ApiException.class);
         assertThat(questions.list(a)).isEmpty();
     }
@@ -108,6 +109,49 @@ class AiDraftIntegrationTest extends MySqlTestBase {
         mvc.perform(post("/api/v1/assessments/{id}/questions/ai-draft",a).header("Authorization","Bearer trainer")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"count\":6}")).andExpect(status().isBadRequest());
         verifyNoInteractions(content,generator);
+    }
+
+    @Test void dependencyFailuresKeepDraftsEmptyAndAccessErrorsIntact() {
+        UUID a = draft();
+        for (var status : List.of(org.springframework.http.HttpStatus.NOT_FOUND,
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)) {
+            doThrow(new ApiException(status,"TEST","failure")).when(content).get(lesson,"trainer");
+            assertThatThrownBy(() -> service.draft(a,trainer,lesson,1,"trainer"))
+                    .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.getStatus()).isEqualTo(status));
+        }
+        verifyNoInteractions(generator);
+        assertThat(questions.list(a)).isEmpty();
+    }
+
+    @Test void breakerOpensAfterTwentyFailuresAndSkipsDependency() {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        for (int i = 0; i < 20; i++) {
+            assertThatThrownBy(() -> guard.call("test-ai-breaker", () -> {
+                calls.incrementAndGet();
+                throw new IllegalStateException("down");
+            })).isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.getCode()).isEqualTo("AI_UNAVAILABLE"));
+        }
+        assertThatThrownBy(() -> guard.call("test-ai-breaker", calls::incrementAndGet))
+                .isInstanceOf(ApiException.class);
+        assertThat(calls.get()).isEqualTo(20);
+    }
+
+    @Test void hungDependencyReturnsUnavailable() {
+        var release = new java.util.concurrent.CountDownLatch(1);
+        try {
+            assertThatThrownBy(() -> guard.call("test-ai-timeout", () -> {
+                try {
+                    release.await(8, java.util.concurrent.TimeUnit.SECONDS);
+                    return "too late";
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("cancelled", ex);
+                }
+            })).isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.getCode()).isEqualTo("AI_UNAVAILABLE"));
+        } finally {
+            release.countDown();
+        }
     }
 
     private UUID draft() { return assessments.create(course,trainer,new AssessmentRequest("Quiz",null,70)).id(); }

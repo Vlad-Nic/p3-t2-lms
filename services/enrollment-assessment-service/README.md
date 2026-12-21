@@ -421,3 +421,70 @@ Run these tests with Docker Desktop and Java 25:
 mvn "-Dtest=AiDraftParserTest,LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
 mvn clean verify
 ```
+
+## Stage 8B — Optional local model and AI dependency resilience
+
+Spring AI's optional Ollama starter uses a configurable model endpoint.
+Spring Cloud Circuit Breaker (Resilience4j) uses the same 2025.1.4 BOM as
+api-gateway. AI content and model calls have separate breaker IDs, a
+20-call count window, 50% failure threshold, 10 s open state and 2 s
+time limit by default. A timeout/open circuit returns 503 AI_UNAVAILABLE;
+content 403/404 still propagate and do not count as dependency failures.
+Malformed model output counts as a model failure; the existing generator
+semaphore limits in-flight generation to five, including calls whose caller
+has timed out but whose model request has not finished. Cancellation is
+best-effort; HTTP client timeouts also bound provider I/O. No model generation
+retry is configured. Content GET retries are deferred to the broader
+inter-service resilience pass (no retries currently); existing course-service
+client and shared gateway are outside this batch.
+
+### Keep normal startup and CI offline
+
+The defaults are AI_DRAFT_ENABLED=false and AI_CHAT_PROVIDER=none.
+No Ollama process or paid API key is needed for the normal build or manual
+assessment workflow. Tests mock the provider and content; no live model
+is used. Model download at startup is disabled.
+
+### Local smoke test (only after M3 contract is ready)
+
+1. Install Ollama (https://ollama.com/download) and pull a local model:
+   `ollama pull qwen2.5:3b`. This model is an example, not a required vendor.
+   Make sure Ollama is running; `ollama list` should show the model.
+2. Start the existing LMS dependencies, then run M4 locally with its normal
+   database credentials, Kafka and JWKS settings. Avoid a port conflict
+   with an already-running M4 container. In the same PowerShell:
+   ```powershell
+   $env:AI_DRAFT_ENABLED = "true"
+   $env:AI_CHAT_PROVIDER = "ollama"
+   $env:OLLAMA_BASE_URL = "http://localhost:11434"
+   $env:OLLAMA_MODEL = "qwen2.5:3b"
+   # Dev-only override for slower local hardware; formal default is 2s.
+   $env:AI_MODEL_TIMEOUT = "60s"
+   $env:CONTENT_SERVICE_URL = "http://localhost:8083"
+   mvn spring-boot:run
+   ```
+   Use the actual reachable M3 address. Compose does not automatically pass
+   new variables to a container; coordinate environment wiring with the
+   platform owner if using Docker. On Docker Desktop an Ollama instance on
+   the host can be reached via http://host.docker.internal:11434 if accessible.
+   Never expose the model server publicly. No provider API key is stored.
+3. As the assessment's owner trainer, create a draft assessment and a lesson
+   in the same course with actual nonblank body text (1–8000 chars).
+   Module 3 must provide the secured GET
+   /api/v1/internal/lessons/{lessonId}/content returning lessonId, courseId,
+   bodyText; the trainer JWT must be validated and course ownership enforced.
+   M4 deliberately fails closed if the contract is incomplete.
+4. POST /api/v1/assessments/{id}/questions/ai-draft with bearer token and
+   {"lessonId":"<lesson UUID>","count":1}. Expect 200, source AI_DRAFT and
+   status DRAFT. Review the generated answer for correctness, then approve
+   via POST /api/v1/questions/{questionId}/approve before publishing.
+5. Stop Ollama and repeat on a draft assessment. Expect 503 with
+   AI_UNAVAILABLE, no new questions; manual question creation still works.
+   Restart the model and allow the circuit to recover. Keep AI disabled in
+   the shared app until the real M3 endpoint and provider smoke test pass.
+
+Verify after extracting this patch with Java 25 and Docker Desktop:
+```powershell
+mvn "-Dtest=LessonContentClientTest,SpringAiQuestionGeneratorTest,AiDraftIntegrationTest" test
+mvn clean verify
+```

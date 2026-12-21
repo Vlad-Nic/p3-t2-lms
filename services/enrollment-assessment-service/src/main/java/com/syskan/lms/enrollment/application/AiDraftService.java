@@ -17,16 +17,18 @@ public class AiDraftService {
     private final LessonContentClient content;
     private final SpringAiQuestionGenerator generator;
     private final AiDraftParser parser;
+    private final AiDependencyGuard guard;
     private final boolean enabled;
 
     public AiDraftService(AssessmentService assessments, QuestionService questions, LessonContentClient content,
-                          SpringAiQuestionGenerator generator, AiDraftParser parser,
+                          SpringAiQuestionGenerator generator, AiDraftParser parser, AiDependencyGuard guard,
                           @Value("${lms.ai.enabled:false}") boolean enabled) {
         this.assessments = assessments;
         this.questions = questions;
         this.content = content;
         this.generator = generator;
         this.parser = parser;
+        this.guard = guard;
         this.enabled = enabled;
     }
 
@@ -38,13 +40,13 @@ public class AiDraftService {
         var assessment = assessments.get(assessmentId);
         if (assessment.status() != AssessmentStatus.DRAFT)
             throw new AssessmentProblem(AssessmentProblem.Code.INVALID_STATE, "Only draft assessments may be edited");
-        var lesson = content.get(lessonId, token);
+        var lesson = guard.lesson(() -> content.get(lessonId, token));
         if (!assessment.courseId().equals(lesson.courseId()))
             throw new ApiException(HttpStatus.FORBIDDEN, "LESSON_COURSE_MISMATCH", "Lesson belongs to another course");
         String body = lesson.bodyText();
         if (body == null || body.isBlank() || body.length() > 8000)
             throw new AssessmentProblem(AssessmentProblem.Code.INVALID_INPUT, "Lesson text must contain 1-8000 characters");
-        var drafts = parser.parse(generator.generate(body, count), count);
+        var drafts = guard.call("ai-model", () -> parser.parse(generator.generate(body, count), count));
         return questions.addAiDrafts(assessmentId, actor, assessment.courseId(), drafts);
     }
 }
