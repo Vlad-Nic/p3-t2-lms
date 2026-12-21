@@ -60,6 +60,7 @@ class CourseMessagingIntegrationTest extends MySqlTestBase {
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.kafka.consumer.group-id", () -> "course-service-it-" + UUID.randomUUID());
         registry.add("lms.messaging.kafka.listener-enabled", () -> "true");
+        registry.add("lms.messaging.outbox.poll-interval-ms", () -> "200");
     }
 
     @BeforeAll
@@ -98,20 +99,26 @@ class CourseMessagingIntegrationTest extends MySqlTestBase {
     }
 
     @Test
-    void publishOutboxRelaysCoursePublishedEventToRealKafka() throws Exception {
+    void scheduledOutboxRelayPublishesCoursePublishedEventToRealKafka() throws Exception {
         UUID courseId = courseService.createCourse(admin,
                 new CreateCourseRequest("Kafka Course", "Real broker test", categoryId, trainerId, CourseLevel.BEGINNER)).id();
         courseService.publishCourse(admin, courseId);
 
-        assertThat(relay.publishPending()).isEqualTo(1);
-        assertThat(outbox.findByAggregateIdOrderByCreatedAtAsc(courseId).getFirst().getStatus())
-                .isEqualTo(OutboxStatus.SENT);
-
+        // No manual relay.publishPending() call and no ValidateCourse command:
+        // OutboxSchedulingConfig polls on a fixed delay and ships CoursePublished automatically.
         ConsumerRecord<String, String> record = pollForKey(COURSE_EVENTS_TOPIC, courseId.toString());
         JsonNode envelope = json.readTree(record.value());
         assertThat(envelope.path("eventType").asText()).isEqualTo("CoursePublished");
         assertThat(envelope.path("schemaVersion").asInt()).isEqualTo(1);
         assertThat(envelope.path("payload").path("courseId").asText()).isEqualTo(courseId.toString());
+
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (outbox.findByAggregateIdOrderByCreatedAtAsc(courseId).getFirst().getStatus() != OutboxStatus.SENT
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+        assertThat(outbox.findByAggregateIdOrderByCreatedAtAsc(courseId).getFirst().getStatus())
+                .isEqualTo(OutboxStatus.SENT);
     }
 
     @Test
