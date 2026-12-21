@@ -1,6 +1,6 @@
 # The whole LMS on one PC: MySQL (one database per service), Kafka, six services and the gateway.
 # Only the gateway is reachable from your PC (port 8080). The services are only reachable inside
-# the Docker network, so nobody can skip the gateway and fake X-User-Id (course-service trusts it).
+# the Docker network, so services are not directly exposed via host ports.
 #
 #   cd infra
 #   copy .env.example .env      (then put your own passwords in .env)
@@ -65,6 +65,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       # Keep messages in the mounted volume, so they survive a container re-create.
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
@@ -77,10 +78,27 @@ services:
       start_period: 20s
     networks: [lms]
 
+  # One-shot explicit provisioning; repeatable on existing local volumes.
+  kafka-init:
+    image: apache/kafka:3.9.2
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    entrypoint: ["/bin/bash", "/init/init-topics.sh"]
+    volumes:
+      - ./kafka/init-topics.sh:/init/init-topics.sh:ro
+    networks: [lms]
+
   identity-service:
     <<: *service
     build: ../services/identity-service
-    depends_on: *needs-mysql
+    depends_on:
+      <<: *needs-mysql
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8081
       DB_URL: jdbc:mysql://mysql:3306/identity_db
@@ -101,6 +119,8 @@ services:
       <<: *needs-mysql
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8082
       DB_URL: jdbc:mysql://mysql:3306/course_db
@@ -124,6 +144,8 @@ services:
       <<: *needs-mysql
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8083
       DB_URL: jdbc:mysql://mysql:3306/content_db
@@ -141,6 +163,8 @@ services:
       <<: *needs-mysql
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8084
       DB_URL: jdbc:mysql://mysql:3306/enrollment_assessment_db
@@ -166,6 +190,8 @@ services:
       <<: *needs-mysql
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8085
       DB_URL: jdbc:mysql://mysql:3306/review_db
@@ -182,6 +208,8 @@ services:
     build: ../services/notification-reporting-service
     depends_on:
       <<: *needs-mysql
+      kafka-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
     environment:
