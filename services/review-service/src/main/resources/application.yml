@@ -31,6 +31,9 @@ spring:
       acks: all
       properties:
         "[enable.idempotence]": true
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
     consumer:
       group-id: review-service
       auto-offset-reset: earliest
@@ -90,3 +93,10 @@ lms:
   messaging:
     enrollment-events-enabled: ${ENROLLMENT_EVENTS_ENABLED:false}
     retry-delay-ms: ${KAFKA_CONSUMER_RETRY_DELAY_MS:1000}
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    batch-size: ${OUTBOX_BATCH_SIZE:20}
+    poll-delay-ms: ${OUTBOX_POLL_DELAY_MS:1000}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:4}
+    retry-delay-ms: ${OUTBOX_RETRY_DELAY_MS:5000}
+    ack-timeout-ms: ${OUTBOX_ACK_TIMEOUT_MS:15000}

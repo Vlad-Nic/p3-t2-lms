@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.syskan.lms.review.infrastructure.EligibilityProjectionRepository;
-import com.syskan.lms.review.support.MySqlTestBase;
+import com.syskan.lms.review.support.KafkaTestBase;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -12,8 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import org.apache.kafka.clients.admin.Admin;
-import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -29,48 +27,27 @@ import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.kafka.KafkaContainer;
-import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class EnrollmentCompletedKafkaIntegrationTest extends MySqlTestBase {
+class EnrollmentCompletedKafkaIntegrationTest extends KafkaTestBase {
 
     private static final String TOPIC = EnrollmentEventDecoder.TOPIC;
     private static final String DLT = TOPIC + ".DLT";
     private static final int PARTITIONS = 3;
     private static final Duration TIMEOUT = Duration.ofSeconds(45);
 
-    private static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("apache/kafka-native:4.0.0"))
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
-
-    static {
-        KAFKA.start();
-    }
-
-    @DynamicPropertySource
-    static void kafkaProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-        registry.add("spring.kafka.consumer.group-id", () -> "review-it-" + UUID.randomUUID());
-        registry.add("lms.messaging.retry-delay-ms", () -> 100);
-    }
-
     @Autowired KafkaTemplate<String, String> kafka;
     @Autowired KafkaListenerEndpointRegistry registry;
     @Autowired EligibilityProjectionRepository projections;
     @Autowired JdbcTemplate jdbc;
 
-    private Admin admin;
     private MessageListenerContainer listener;
 
     @BeforeAll
     void createTopicsAndStartListener() throws Exception {
-        admin = Admin.create(Map.of("bootstrap.servers", KAFKA.getBootstrapServers()));
-        admin.createTopics(List.of(new NewTopic(TOPIC, PARTITIONS, (short) 1), new NewTopic(DLT, PARTITIONS, (short) 1)))
-                .all().get(30, TimeUnit.SECONDS);
+        createTopics(TOPIC, DLT);
         listener = registry.getListenerContainer(EnrollmentEventListener.LISTENER_ID);
         assertThat(listener).isNotNull();
         assertThat(listener.isRunning()).isFalse();
@@ -84,7 +61,6 @@ class EnrollmentCompletedKafkaIntegrationTest extends MySqlTestBase {
     @AfterAll
     void stopListener() {
         listener.stop();
-        admin.close();
     }
 
     @Test

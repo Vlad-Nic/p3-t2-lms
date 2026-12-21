@@ -50,6 +50,12 @@ review-service consumes `EnrollmentCompleted` from `lms.enrollment.events` (key 
 - Transient failures retry 3 times, then go to `lms.enrollment.events.DLT`. Malformed or contract-breaking events go straight to the DLT.
 - The listener is off unless `ENROLLMENT_EVENTS_ENABLED=true` (set in `infra/docker-compose.yml`). Broker address: `KAFKA_BOOTSTRAP_SERVERS` (default `localhost:9092`).
 
+### Publishes `ReviewCreated`
+
+Creating a review writes a `ReviewCreated` event to the `outbox` table in the same transaction. A scheduled relay (every `OUTBOX_POLL_DELAY_MS`, default 1 s) locks each due row, sends it to `lms.review.events` keyed by `courseId`, waits for the broker ack, and marks it `SENT`. Failed sends retry after `OUTBOX_RETRY_DELAY_MS` and become `FAILED` after `OUTBOX_MAX_ATTEMPTS` (default 4). Turn the relay off with `OUTBOX_ENABLED=false`.
+
+Payload: `reviewId`, `courseId`, `enrollmentId`, `learnerId`, `rating`, `createdAt`.
+
 ## Data owned
 
 | Table | Purpose |

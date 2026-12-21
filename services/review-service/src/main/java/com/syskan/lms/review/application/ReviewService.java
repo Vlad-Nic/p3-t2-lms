@@ -6,6 +6,7 @@ import com.syskan.lms.review.domain.Review;
 import com.syskan.lms.review.domain.ReviewModerationStatus;
 import com.syskan.lms.review.infrastructure.EligibilityProjectionRepository;
 import com.syskan.lms.review.infrastructure.ReviewRepository;
+import com.syskan.lms.review.messaging.ReviewEventOutbox;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,10 +24,13 @@ public class ReviewService {
 
     private final ReviewRepository reviews;
     private final EligibilityProjectionRepository eligibility;
+    private final ReviewEventOutbox events;
 
-    public ReviewService(ReviewRepository reviews, EligibilityProjectionRepository eligibility) {
+    public ReviewService(ReviewRepository reviews, EligibilityProjectionRepository eligibility,
+            ReviewEventOutbox events) {
         this.reviews = reviews;
         this.eligibility = eligibility;
+        this.events = events;
     }
 
     @Transactional
@@ -42,11 +46,14 @@ public class ReviewService {
             throw duplicateReview();
         }
         Review review = new Review(enrollmentId, projection.getCourseId(), projection.getLearnerId(), rating, comment);
+        Review saved;
         try {
-            return reviews.saveAndFlush(review);
+            saved = reviews.saveAndFlush(review);
         } catch (DataIntegrityViolationException e) {
             throw duplicateReview();
         }
+        events.recordReviewCreated(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
