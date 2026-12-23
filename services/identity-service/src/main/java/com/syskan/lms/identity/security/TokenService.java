@@ -1,6 +1,7 @@
 package com.syskan.lms.identity.security;
 
 import com.syskan.lms.identity.application.TokenResponse;
+import com.syskan.lms.identity.application.UserResponse;
 import com.syskan.lms.identity.domain.RoleName;
 import com.syskan.lms.identity.domain.User;
 import java.time.Clock;
@@ -49,6 +50,6 @@ public class TokenService {
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(keys.keyId()).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new TokenResponse(token, "Bearer", properties.accessTokenTtl().toSeconds());
+        return new TokenResponse(token, "Bearer", properties.accessTokenTtl().toSeconds(), UserResponse.from(user));
     }
 }

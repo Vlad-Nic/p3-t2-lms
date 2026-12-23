@@ -36,7 +36,7 @@ class AuthServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-19T15:00:00Z");
     private static final Role LEARNER = new Role(RoleName.LEARNER, "Learner");
-    private static final TokenResponse TOKEN = new TokenResponse("signed.jwt.value", "Bearer", 900);
+    private static final TokenResponse TOKEN = new TokenResponse("signed.jwt.value", "Bearer", 900, null);
 
     @Mock
     private UserRepository users;
