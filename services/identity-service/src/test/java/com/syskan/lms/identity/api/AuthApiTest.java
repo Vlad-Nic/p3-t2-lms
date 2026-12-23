@@ -116,6 +116,10 @@ class AuthApiTest extends MySqlTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.expiresIn").value(900))
+                .andExpect(jsonPath("$.user.email").value("ana@example.com"))
+                .andExpect(jsonPath("$.user.firstName").value("Ana"))
+                .andExpect(jsonPath("$.user.roles[0]").value("LEARNER"))
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         String token = JsonPath.read(body, "$.accessToken");
 
