@@ -1,0 +1,82 @@
+# Local defaults point at services on localhost. Docker Compose (infra/) sets the *_URL values
+# to the container names. No secrets in this file: the gateway only needs public keys (JWKS).
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 15s
+          # First match wins, so the specific /courses/{id}/... routes come BEFORE course-service's
+          # catch-all /api/v1/courses/**. Keep that order when you add a route.
+          routes:
+            - id: identity
+              order: 10
+              uri: ${services.identity}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/admin/users/**
+            - id: content
+              order: 20
+              uri: ${services.content}
+              predicates:
+                - Path=/api/v1/courses/*/content,/api/v1/courses/*/modules/**,/api/v1/modules/**,/api/v1/lessons/**,/api/v1/learners/**
+            - id: enrollment-assessment
+              order: 30
+              uri: ${services.enrollment-assessment}
+              predicates:
+                - Path=/api/v1/courses/*/enrollments/**,/api/v1/courses/*/assessments/**,/api/v1/courses/*/learner-assessments/**,/api/v1/assessments/**,/api/v1/attempts/**,/api/v1/questions/**,/api/v1/learner-assessments/**
+            - id: review
+              order: 40
+              uri: ${services.review}
+              predicates:
+                - Path=/api/v1/courses/*/rating,/api/v1/courses/*/reviews/**,/api/v1/enrollments/*/review,/api/v1/enrollments/*/reviews/**,/api/v1/admin/reviews/**
+            - id: notification-reporting
+              order: 50
+              uri: ${services.notification-reporting}
+              predicates:
+                - Path=/api/v1/notifications/**,/api/v1/admin/reports/**
+            # Enrollment history/status belong to enrollment-assessment; after review's /enrollments/*/review(s).
+            - id: enrollment
+              order: 60
+              uri: ${services.enrollment-assessment}
+              predicates:
+                - Path=/api/v1/enrollments/**
+            - id: course
+              order: 100
+              uri: ${services.course}
+              predicates:
+                - Path=/api/v1/courses/**
+
+services:
+  identity: ${IDENTITY_URL:http://localhost:8081}
+  course: ${COURSE_URL:http://localhost:8082}
+  content: ${CONTENT_URL:http://localhost:8083}
+  enrollment-assessment: ${ENROLLMENT_ASSESSMENT_URL:http://localhost:8084}
+  review: ${REVIEW_URL:http://localhost:8085}
+  notification-reporting: ${NOTIFICATION_REPORTING_URL:http://localhost:8086}
+
+# Token contract: docs/adr/0002-identity-token-contract.md
+gateway:
+  jwt:
+    issuer: ${JWT_ISSUER:lms-identity-service}
+    audience: ${JWT_AUDIENCE:lms-api}
+    jwk-set-uri: ${JWT_JWK_SET_URI:${services.identity}/.well-known/jwks.json}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

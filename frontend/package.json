@@ -12,7 +12,8 @@
     "test:coverage": "jest --coverage",
     "test:run": "jest --runInBand",
     "test:e2e": "playwright test",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "test:e2e:p3": "playwright test e2e/p3"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -32,6 +33,7 @@
     "babel-jest": "^30.5.2",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "@axe-core/playwright": "^4.10.2"
   }
 }
