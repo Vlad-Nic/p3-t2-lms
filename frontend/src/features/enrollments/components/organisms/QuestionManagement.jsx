@@ -50,7 +50,7 @@ function OptionForm({ option, defaultOrder, hasOtherCorrect, busy, onSave, onCan
     </form>;
 }
 
-export default function QuestionManagement({ questions, editable, busy, onUpdateQuestion, onDeleteQuestion, onAddOption, onUpdateOption, onDeleteOption }) {
+export default function QuestionManagement({ questions, editable, busy, onUpdateQuestion, onDeleteQuestion, onApproveQuestion, onAddOption, onUpdateOption, onDeleteOption }) {
     const [editor, setEditor] = useState(null);
     const cancel = () => setEditor(null);
     async function save(operation) {
@@ -63,7 +63,9 @@ export default function QuestionManagement({ questions, editable, busy, onUpdate
         {questions.map((question, index) => <article className="m4-trainer-question" key={question.id}>
             <p className="m4-eyebrow">QUESTION {index + 1} · {question.points} POINTS</p>
             <h3>{question.questionText}</h3>
+            {question.source === "AI" && <p>AI-generated · {question.status}</p>}
             {editable && <div className="m4-trainer-actions">
+                {onApproveQuestion && question.status === "DRAFT" && <Button className="m4-button-primary" disabled={locked} onClick={() => onApproveQuestion(question.id)}>Approve question</Button>}
                 <Button className="m4-button-secondary" disabled={locked} onClick={() => setEditor({ type: 'question', questionId: question.id })}>Edit question</Button>
                 <Button className="m4-button-danger" disabled={locked} onClick={() => onDeleteQuestion(question.id)}>Delete question</Button>
                 <Button className="m4-button-secondary" disabled={locked} onClick={() => setEditor({ type: 'add', questionId: question.id })}>Add option</Button>
@@ -77,9 +79,9 @@ export default function QuestionManagement({ questions, editable, busy, onUpdate
                     <Button className="m4-option-icon m4-option-edit" aria-label="Edit option" title="Edit option" disabled={locked} onClick={() => setEditor({ type: 'option', questionId: question.id, optionId: option.id })}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13.5 6.5l4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z" /></svg></Button>
                     <Button className="m4-option-icon m4-option-remove" aria-label="Delete option" title="Delete option" disabled={locked} onClick={() => onDeleteOption(question.id, option.id)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg></Button>
                 </div>}
-                {editable && editor?.type === 'option' && editor.questionId === question.id && editor.optionId === option.id && <OptionForm option={option} hasOtherCorrect={question.options.some(item => item.id !== option.id && item.correct)} busy={busy} onCancel={cancel} onSave={data => save(() => onUpdateOption(question.id, option.id, data))} />}
+                {editable && editor?.type === 'option' && editor.questionId === question.id && editor.optionId === option.id && <OptionForm option={option} hasOtherCorrect={question.type !== "MULTI_CHOICE" && question.options.some(item => item.id !== option.id && item.correct)} busy={busy} onCancel={cancel} onSave={data => save(() => onUpdateOption(question.id, option.id, data))} />}
             </div>)}
-            {editable && editor?.type === 'add' && editor.questionId === question.id && <OptionForm defaultOrder={nextOrder(question.options)} hasOtherCorrect={question.options.some(item => item.correct)} busy={busy} onCancel={cancel} onSave={data => save(() => onAddOption(question.id, data))} />}
+            {editable && editor?.type === 'add' && editor.questionId === question.id && <OptionForm defaultOrder={nextOrder(question.options)} hasOtherCorrect={question.type !== "MULTI_CHOICE" && question.options.some(item => item.correct)} busy={busy} onCancel={cancel} onSave={data => save(() => onAddOption(question.id, data))} />}
         </article>)}
     </Card>;
 }

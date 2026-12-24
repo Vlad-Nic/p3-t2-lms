@@ -32,12 +32,12 @@ export default function EnrollmentCard({
     const status = enrollment?.status;
 
     const isEnrolled =
-        status === "ACTIVE" ||
+        status === "ACTIVE" || status === "CONFIRMED" ||
         status === "COMPLETED";
 
     const canEnroll =
         !enrollment ||
-        status === "CANCELLED";
+        status === "CANCELLED" || status === "REJECTED";
 
     const enrollmentDate = formatEnrollmentDate(
         enrollment?.enrolledAt
@@ -64,7 +64,7 @@ export default function EnrollmentCard({
                     {enrollment && (
                         <StatusBadge
                             status={
-                                isEnrolled || status === "CANCELLED"
+                                isEnrolled || ["CANCELLED", "PENDING", "REJECTED"].includes(status)
                                     ? status
                                     : "UNKNOWN"
                             }
@@ -76,6 +76,8 @@ export default function EnrollmentCard({
 
                 <p>{course.description}</p>
 
+                {status === "PENDING" && <p>Waiting for course validation.</p>}
+                {status === "REJECTED" && <p>{enrollment.rejectionReason || "Enrollment was rejected."}</p>}
                 {enrollmentDate && (
                     <p className="m4-enrollment-date">
                         Enrolled on {enrollmentDate}
@@ -116,7 +118,7 @@ export default function EnrollmentCard({
                                 </Button>
                             )}
 
-                            <Button
+                            {onCancel && <Button
                                 className="m4-button-secondary"
                                 disabled={busy}
                                 onClick={() =>
@@ -124,7 +126,7 @@ export default function EnrollmentCard({
                                 }
                             >
                                 Unenroll
-                            </Button>
+                            </Button>}
                         </>
                     )}
 

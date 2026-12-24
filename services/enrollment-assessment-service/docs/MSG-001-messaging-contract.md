@@ -1,16 +1,33 @@
 # MSG-001 — Enrollment and assessment messaging contracts
 
-Status: reviewed and agreed with the coordinating teammate; confirmation with
-remaining producer/consumer service owners is required before runtime integration.
-Based on the HLD/LLD and ADR 0001. The HLD/LLD uses British spelling (enrolment);
-these contracts use American spelling (enrollment) to match the service.
+Status: updated against the development snapshot and approved M2 scheduled
+relay diff. This table distinguishes implemented producers and consumers from
+planned ones in HLD/LLD §4.7. American spelling is canonical. Every row has a
+matching `.DLT` topic, provisioned with the same three partitions and RF=1
+in local Compose. DLTs are operational recovery queues, not business feeds.
 
-| Topic | Event types | Partition key | Producer | Consumer |
+| Source topic | Event types | Partition key | Producer | Consumer(s) |
 | --- | --- | --- | --- | --- |
-| `lms.saga.enrollment.commands` | ValidateCourse | enrollmentId | Enrollment/Assessment | Course |
-| `lms.saga.enrollment.replies` | CourseValidated, CourseRejected | enrollmentId | Course | Enrollment/Assessment |
-| `lms.enrollment.events` | EnrollmentRequested, EnrollmentConfirmed, EnrollmentRejected, EnrollmentCompleted | learnerId | Enrollment/Assessment | Notification/Reporting, Review |
-| `lms.assessment.events` | AssessmentGraded | learnerId | Enrollment/Assessment | Notification/Reporting |
+| `lms.saga.enrollment.commands` | ValidateCourse | enrollmentId | M4 Enrollment/Assessment | M2 Course |
+| `lms.saga.enrollment.replies` | CourseValidated, CourseRejected | enrollmentId | M2 Course | M4 Enrollment/Assessment |
+| `lms.enrollment.events` | EnrollmentRequested, EnrollmentConfirmed, EnrollmentRejected, EnrollmentCompleted | learnerId | M4 | M5 Review (EnrollmentCompleted only); M6 Notification/Reporting planned |
+| `lms.course.events` | CoursePublished, CourseArchived | courseId | M2 | M4 (archive gate; published is not unarchive); M3/M6 planned |
+| `lms.content.events` | LessonCompleted, CourseCompleted | learnerId | M3 planned by design; actual producer uses split topics below | M4 planned by design; actual listener uses content.course.completed |
+| `lms.assessment.events` | AssessmentGraded | learnerId | M4 | M6 planned |
+| `lms.review.events` | ReviewCreated | courseId | M5 Review | M6 planned |
+| `lms.identity.events` | UserRegistered, UserStatusChanged | userId | M1 planned (no publisher found in snapshot) | M6 planned |
+| `content.module.created` | ModuleCreatedEvent | courseId | M3 Content | None found |
+| `content.lesson.added` | LessonAddedEvent | moduleId | M3 Content | None found |
+| `content.progress.updated` | ProgressUpdatedEvent | learnerId | M3 Content | None found |
+| `content.lesson.completed` | ProgressUpdatedEvent (completed) | learnerId | M3 Content | None found |
+| `content.course.completed` | CourseCompletedEvent (flat) | learnerId | M3 Content | M4 Enrollment/Assessment |
+
+The current M6 source has no Kafka listener. The design-only topics are
+provisioned for future compatibility; their existence is not proof of an
+implemented producer or consumer. M3 split events are not duplicated onto
+`lms.content.events`. For active DLT recovery the source consumer's error
+handler publishes to its corresponding DLT; M2/M4/M5 implement this for
+their respective listeners. No automated DLT replay consumer was found.
 
 The HLD/LLD specifies 3 partitions in dev/stage, replication factor 1 in dev and
 3 in a real cluster, .DLT dead-letter topics, and three consumer retries before
@@ -86,8 +103,8 @@ See V2__messaging_tables.sql for the column definitions and V3__outbox_failed_st
   REJECTED, saga FAILED and an EnrollmentRejected outbox event with reason
   VALIDATION_TIMEOUT. Late replies are ignored after the terminal decision;
   the reply handler applies the deadline even if the worker has not polled.
-  The original request trace ID is retained for timeout outcomes. Actual
-  course-service command/reply integration and other listeners remain pending.
+  The original request trace ID is retained for timeout outcomes. Actual M2 command/reply and M3/M5 integration must be verified against
+  running Compose; see Cross-Service-Integration.md.
 
 ## Stage 7A producer implementation
 
@@ -105,22 +122,17 @@ events. This batch does not expose a completion mutation endpoint or complete
 enrollments solely because an assessment passed. Confirm the payload with
 Module 5 and Module 6 before enabling their consumers.
 
-## Stage 7B incoming contracts and rollout (producer confirmation required)
-
-| Topic | Key | Message | Consumer |
-| --- | --- | --- | --- |
-| content.course.completed | learnerId | Current flat CourseCompletedEvent: learnerId, courseId, occurredAt (ISO instant or epoch seconds with fractional nanos) | Enrollment |
-| lms.course.events | courseId | Proposed MSG-001 v1 CourseArchived / CoursePublished with payload.courseId | Enrollment |
+## Stage 7B incoming contracts and rollout
 
 M3's flat event does not have an eventId or traceId. The consumer derives a
 namespaced stable UUID from learnerId, courseId and normalized occurredAt
-and a fallback traceId. Confirm transactional/post-commit event publication
-with M3 before enabling. A follow-up versioned envelope and enrollmentId
+and a fallback traceId. M3 now publishes CourseCompleted via an AFTER_COMMIT listener; the Kafka
+send itself is direct rather than transactional outbox. A follow-up versioned envelope and enrollmentId
 would provide stronger correlation; do not switch message format without
 coordination. Both listeners reuse existing processed_events, transaction
 boundaries, retries and source-topic .DLT routing.
 
-Proposed M2 archive example:
+M2 archive example (matching the actual producer; optional title/trainerId omitted):
 ```json
 {
   "eventId":"c35e0d95-b5c5-4e2d-9941-328b34f4c84d",
@@ -133,5 +145,5 @@ Proposed M2 archive example:
 ```
 Archive is terminal; preserve confirmed and completed enrollments, reject
 pending and new requests. Already-expired pending sagas retain timeout semantics.
-CoursePublished is not an unarchive event. Both listeners remain disabled
-until producers and matching-partition topics/DLTs are ready.
+CoursePublished is not an unarchive event. Both listeners default to disabled outside Compose. The current Compose
+snapshot enables them; provision source and matching DLT topics first.
