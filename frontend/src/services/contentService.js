@@ -12,22 +12,33 @@ export class ContentApiError extends Error {
 }
 
 function validId(value) {
-  return (
-    (typeof value === "string" || typeof value === "number") &&
-    /^[1-9]\d*$/.test(String(value)) &&
-    Number.isSafeInteger(Number(value))
-  );
+  if (typeof value !== "string" && typeof value !== "number") {
+    return false;
+  }
+
+  const normalized = String(value).trim();
+  if (!normalized) {
+    return false;
+  }
+
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  return uuidPattern.test(normalized);
 }
 
 function resourceId(value) {
-  if (!validId(value)) {
+  const normalized = String(value ?? "").trim();
+
+  if (!validId(normalized)) {
     throw new ContentApiError(
       400,
       "INVALID_ID",
-      "A positive, safe numeric ID is required."
+      "A valid UUID is required."
     );
   }
-  return String(value);
+
+  return normalized;
 }
 
 function invalidResponse() {
@@ -83,17 +94,19 @@ async function request(path, { method = "GET", body, noContent = false } = {}) {
     throw new ContentApiError(
       error.status,
       code,
-      "The request could not be completed.",
+      error.message || "The request could not be completed.",
       fields
     );
   }
 
   if (noContent) {
-    if (data === null) return undefined;
+    if (data === null || data === undefined || data === "") {
+      return undefined;
+    }
     throw invalidResponse();
   }
 
-  if (data === null) {
+  if (data === null || data === undefined) {
     throw invalidResponse();
   }
 

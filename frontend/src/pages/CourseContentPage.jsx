@@ -40,8 +40,8 @@ function CourseContentPage() {
         getCourseProgress(learnerId, courseId),
       ]);
 
-      setModules(content);
-      setProgressData(progress);
+      setModules(Array.isArray(content) ? content : []);
+      setProgressData(progress || null);
     } catch (err) {
       setError(err.message || "Something went wrong while loading data.");
     } finally {
@@ -73,12 +73,15 @@ function CourseContentPage() {
   };
 
   const findLessonProgress = (lessonId) => {
-    if (!progressData || !progressData.lessonProgress) {
+    const lessonProgressList = progressData?.lessonProgress;
+    if (!Array.isArray(lessonProgressList)) {
       return null;
     }
 
-    return progressData.lessonProgress.find(
-      (progress) => progress.lessonId === lessonId
+    return (
+      lessonProgressList.find(
+        (progress) => String(progress.lessonId) === String(lessonId)
+      ) || null
     );
   };
 
@@ -98,7 +101,7 @@ function CourseContentPage() {
         <div style={styles.progressSummary}>
           <h2 style={styles.sectionTitle}>Course Progress</h2>
           <p>
-            <strong>Completion:</strong> {progressData.completionPercent}%
+            <strong>Completion:</strong> {progressData.completionPercent ?? 0}%
           </p>
           <p>
             <strong>Status:</strong>{" "}
@@ -115,9 +118,9 @@ function CourseContentPage() {
             <h2 style={styles.moduleTitle}>
               {module.position}. {module.title}
             </h2>
-            <p style={styles.moduleDescription}>{module.description}</p>
+            <p style={styles.moduleDescription}>{module.description || ""}</p>
 
-            {!module.lessons || module.lessons.length === 0 ? (
+            {!Array.isArray(module.lessons) || module.lessons.length === 0 ? (
               <p style={styles.message}>No lessons in this module.</p>
             ) : (
               module.lessons.map((lesson) => {
@@ -131,7 +134,7 @@ function CourseContentPage() {
                           {lesson.position}. {lesson.title}
                         </h3>
                         <p style={styles.lessonDescription}>
-                          {lesson.description}
+                          {lesson.description || ""}
                         </p>
                         <p style={styles.lessonMeta}>
                           {lesson.required ? "Required" : "Optional"}
@@ -140,17 +143,10 @@ function CourseContentPage() {
 
                       <div style={styles.lessonActions}>
                         <p style={styles.lessonStatus}>
-                          Status:{" "}
-                          {lessonProgress
-                            ? lessonProgress.status
-                            : "NOT_STARTED"}
+                          Status: {lessonProgress?.status || "NOT_STARTED"}
                         </p>
                         <p style={styles.lessonStatus}>
-                          Progress:{" "}
-                          {lessonProgress
-                            ? lessonProgress.progressPercent
-                            : 0}
-                          %
+                          Progress: {lessonProgress?.progressPercent ?? 0}%
                         </p>
 
                         <button
@@ -168,28 +164,29 @@ function CourseContentPage() {
                       </div>
                     </div>
 
-                    {lesson.resources && lesson.resources.length > 0 && (
-                      <div style={styles.resourcesSection}>
-                        <h4 style={styles.resourcesTitle}>Resources</h4>
-                        <ul style={styles.resourceList}>
-                          {lesson.resources.map((resource) => (
-                            <li key={resource.id} style={styles.resourceItem}>
-                              <strong>{resource.title}</strong> (
-                              {resource.resourceType}){" "}
-                              {resource.resourceUrl && (
-                                <a
-                                  href={resource.resourceUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  Open Resource
-                                </a>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                    {Array.isArray(lesson.resources) &&
+                      lesson.resources.length > 0 && (
+                        <div style={styles.resourcesSection}>
+                          <h4 style={styles.resourcesTitle}>Resources</h4>
+                          <ul style={styles.resourceList}>
+                            {lesson.resources.map((resource) => (
+                              <li key={resource.id} style={styles.resourceItem}>
+                                <strong>{resource.title}</strong>{" "}
+                                ({resource.resourceType || "RESOURCE"}){" "}
+                                {resource.resourceUrl && (
+                                  <a
+                                    href={resource.resourceUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Open Resource
+                                  </a>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                   </div>
                 );
               })
