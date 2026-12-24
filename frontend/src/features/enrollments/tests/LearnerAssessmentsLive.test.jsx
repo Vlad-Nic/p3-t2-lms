@@ -19,15 +19,15 @@ beforeEach(() => {
     loadEnrollmentCourses.mockResolvedValue([{ id: 77, title: "Live Java" }]);
     assessmentService.getPublishedAssessments.mockResolvedValue([assessment]);
     assessmentService.getMyAttempts.mockResolvedValue([attempt]);
-    enrollmentService.getEnrollments.mockResolvedValue([]);
+    enrollmentService.getEnrollments.mockResolvedValue([{id: 3, courseId: "77", status: "CONFIRMED"}]);
     assessmentService.getAttemptDetails.mockResolvedValue({ attempt: { ...attempt, passingPercentage: 70 }, answers: [] });
 });
 test("shows live course metadata and uses stored course IDs for history", async () => {
     open();
     expect(await screen.findByText("Live Java")).toBeInTheDocument();
     expect(await screen.findByText("Recorded quiz")).toBeInTheDocument();
-    expect(loadEnrollmentCourses).toHaveBeenCalledWith([{ courseId: 77 }], false);
-    expect(enrollmentService.getEnrollments).not.toHaveBeenCalled();
+    expect(loadEnrollmentCourses).toHaveBeenCalledWith([{ courseId: "77" }], false);
+    expect(enrollmentService.getEnrollments).toHaveBeenCalled();
     expect(screen.queryByText(/Preview mode/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View attempt" }));
     expect(await screen.findByText("Assessment passed")).toBeInTheDocument();
@@ -63,4 +63,11 @@ test("ignores late course and assessment responses after leaving the page", asyn
     unmount();
     await act(async () => { resolveCourse([{ id: 77, title: "Late course" }]); resolveList([assessment]); });
     expect(assessmentService.getMyAttempts).not.toHaveBeenCalled();
+});
+
+test("completed enrollment can see history but cannot start an attempt", async () => {
+ enrollmentService.getEnrollments.mockResolvedValue([{id:3,courseId:"77",status:"COMPLETED"}]);
+ open();
+ expect(await screen.findByRole("button",{name:"Start assessment"})).toBeDisabled();
+ expect(await screen.findByRole("button",{name:"View attempt"})).toBeEnabled();
 });

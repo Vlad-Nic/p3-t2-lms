@@ -204,7 +204,7 @@ export default function TrainerAssessmentsPage() {
     }
 
     function sortByOrder(items) {
-        return [...items].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id);
+        return [...items].sort((a, b) => a.displayOrder - b.displayOrder || String(a.id).localeCompare(String(b.id)));
     }
 
     function changeQuestions(transform) {
@@ -255,10 +255,18 @@ export default function TrainerAssessmentsPage() {
 
     function updateQuestion(id, data) {
         return mutateDraft(async () => {
-            const updated = await assessmentService.updateQuestion(id, data);
+            const current = detail.questions.find(q => q.id === id);
+            const updated = await assessmentService.updateQuestion(id, USE_MOCK_API ? data : { ...current, ...data });
             changeQuestions(questions => questions.map(question => question.id === id
-                ? { ...question, ...updated, options: question.options } : question));
+                ? (USE_MOCK_API ? { ...question, ...updated, options: question.options } : updated) : question));
         }, "Question updated successfully.", "Unable to update question. Please try again.");
+    }
+
+    function approveQuestion(id) {
+        return mutateDraft(async () => {
+            const updated = await assessmentService.approveQuestion(id);
+            changeQuestions(questions => questions.map(q => q.id === id ? updated : q));
+        }, "Question approved successfully.", "Unable to approve question.");
     }
 
     function deleteQuestion(id) {
@@ -269,8 +277,15 @@ export default function TrainerAssessmentsPage() {
         }, "Question deleted successfully.", "Unable to delete question. Please try again.");
     }
 
+    async function saveOptions(questionId, transform) {
+        const question = detail.questions.find(q => q.id === questionId);
+        const updated = await assessmentService.updateQuestion(questionId, { ...question, options: transform(question.options) });
+        changeQuestions(questions => questions.map(q => q.id === questionId ? updated : q));
+    }
+
     function addOption(questionId, data) {
         return mutateDraft(async () => {
+            if (!USE_MOCK_API) return saveOptions(questionId, options => [...options, data]);
             const option = await assessmentService.addOption(questionId, data);
             changeOptions(questionId, options => [...options, option]);
         }, "Option added successfully.", "Unable to add option. Please try again.");
@@ -278,6 +293,7 @@ export default function TrainerAssessmentsPage() {
 
     function updateOption(questionId, optionId, data) {
         return mutateDraft(async () => {
+            if (!USE_MOCK_API) return saveOptions(questionId, options => options.map(o => o.id === optionId ? { ...o, ...data } : o));
             const option = await assessmentService.updateOption(optionId, data);
             changeOptions(questionId, options => options.map(item => item.id === optionId ? option : item));
         }, "Option updated successfully.", "Unable to update option. Please try again.");
@@ -286,6 +302,7 @@ export default function TrainerAssessmentsPage() {
     function deleteOption(questionId, optionId) {
         if (!window.confirm("Delete this answer option?")) return;
         return mutateDraft(async () => {
+            if (!USE_MOCK_API) return saveOptions(questionId, options => options.filter(o => o.id !== optionId));
             await assessmentService.deleteOption(optionId);
             changeOptions(questionId, options => options.filter(item => item.id !== optionId));
         }, "Option deleted successfully.", "Unable to delete option. Please try again.");
@@ -298,10 +315,16 @@ export default function TrainerAssessmentsPage() {
         setMessage("");
         try {
             const question = await assessmentService.addQuestion(detail.assessment.id, {
+                ...(!USE_MOCK_API ? { options: data.options, type: data.type } : {}),
                 questionText: data.questionText,
                 points: data.points,
                 displayOrder: Math.max(0, ...detail.questions.map(item => item.displayOrder)) + 1,
             });
+            if (!USE_MOCK_API) {
+                changeQuestions(questions => [...questions, question]);
+                setMessage("Question added successfully.");
+                return true;
+            }
             changeQuestions(questions => [...questions, { ...question, options: [] }]);
             try {
                 for (const input of data.options) {
@@ -408,11 +431,13 @@ export default function TrainerAssessmentsPage() {
                     <QuestionManagement key={`questions-${detail.assessment.id}`} questions={detail.questions}
                         editable={detail.assessment.status === "DRAFT" && !editing} busy={busy}
                         onUpdateQuestion={updateQuestion} onDeleteQuestion={deleteQuestion}
+                        onApproveQuestion={USE_MOCK_API ? undefined : approveQuestion}
                         onAddOption={addOption} onUpdateOption={updateOption} onDeleteOption={deleteOption} />
 
                     {detail.assessment.status === "DRAFT" && !editing && (
                         <QuestionEditor
                             onSave={addQuestion}
+                            enableMultiple={!USE_MOCK_API}
                             busy={busy}
                         />
                     )}

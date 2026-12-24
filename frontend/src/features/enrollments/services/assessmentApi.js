@@ -1,171 +1,71 @@
 import { apiClient } from "../../../services/apiClient.js";
 
+// UI adapters keep presentation fields separate from the P3 wire DTOs.
+export function questionView(q) {
+    return {
+        ...q, questionText: q.prompt, displayOrder: q.position,
+        options: q.options.map((o, i) => ({
+            ...o, optionText: o.text, displayOrder: i + 1,
+            ...(q.correctAnswers ? { correct: q.correctAnswers.includes(o.id) } : {})
+        }))
+    };
+}
+
+export function questionRequest(q) {
+    const options = q.options.map(o => ({
+        id: o.id ?? crypto.randomUUID(),
+        text: o.optionText
+    }));
+    return {
+        position: q.displayOrder, prompt: q.questionText,
+        type: q.type ?? "SINGLE_CHOICE", points: q.points, options,
+        correctAnswers: options.filter((_, i) => q.options[i].correct).map(o => o.id)
+    };
+}
+
+function detailView(detail) {
+    return { ...detail, questions: detail.questions.map(questionView) };
+}
+
+export function attemptView(a) {
+    return { ...a, percentage: a.maxScore > 0 ? a.score * 100 / a.maxScore : 0 };
+}
+
+export function resultView(a) {
+    return { attempt: attemptView(a), answers: a.answers.map(answer => ({
+        ...answer, id: answer.questionId,
+        selectedOptionText: answer.selectedOptionTexts.join(", ")
+    })) };
+}
+
 export const assessmentApi = {
-
-    // Trainer operations
-
-    createAssessment(courseId, data) {
-        return apiClient.post(
-            `/courses/${courseId}/assessments`,
-            data
-        );
+    createAssessment: (courseId, data) => apiClient.post(`/courses/${courseId}/assessments`, data),
+    getCourseAssessments: courseId => apiClient.get(`/courses/${courseId}/assessments`),
+    async getAssessment(id) { return detailView(await apiClient.get(`/assessments/${id}`)); },
+    updateAssessment: (id, data) => apiClient.put(`/assessments/${id}`, data),
+    deleteAssessment: id => apiClient.delete(`/assessments/${id}`),
+    publishAssessment: id => apiClient.post(`/assessments/${id}/publish`),
+    closeAssessment: id => apiClient.post(`/assessments/${id}/close`),
+    async addQuestion(id, data) {
+        return questionView(await apiClient.post(`/assessments/${id}/questions`, questionRequest(data)));
     },
-
-    getCourseAssessments(courseId) {
-        return apiClient.get(
-            `/courses/${courseId}/assessments`
-        );
+    async getQuestions(id) { return (await apiClient.get(`/assessments/${id}/questions`)).map(questionView); },
+    async updateQuestion(id, data) {
+        return questionView(await apiClient.put(`/questions/${id}`, questionRequest(data)));
     },
-
-    async getAssessment(assessmentId) {
-        const detail = await apiClient.get(
-            `/assessments/${assessmentId}`
-        );
-
-        // Trainer DTO nests QuestionResponse beside its answer options.
-        // Keep the same flat question shape used by the M4 mock and UI.
-        return {
-            ...detail,
-            questions: detail.questions.map(({ question, options }) => ({
-                ...question,
-                options
+    deleteQuestion: id => apiClient.delete(`/questions/${id}`),
+    async getAssessmentResults(id) { return (await apiClient.get(`/assessments/${id}/results`)).map(attemptView); },
+    getPublishedAssessments: courseId => apiClient.get(`/courses/${courseId}/learner-assessments`),
+    async getLearnerAssessment(id) { return detailView(await apiClient.get(`/learner-assessments/${id}`)); },
+    async submitAssessment(id, answers) {
+        return resultView(await apiClient.post(`/assessments/${id}/attempts`, {
+            answers: answers.map(a => ({
+                questionId: a.questionId,
+                selectedOptionIds: a.selectedOptionIds ?? [a.selectedOptionId]
             }))
-        };
+        }));
     },
-
-    updateAssessment(assessmentId, data) {
-        return apiClient.put(
-            `/assessments/${assessmentId}`,
-            data
-        );
-    },
-
-    deleteAssessment(assessmentId) {
-        return apiClient.delete(
-            `/assessments/${assessmentId}`
-        );
-    },
-
-    publishAssessment(assessmentId) {
-        return apiClient.post(
-            `/assessments/${assessmentId}/publish`
-        );
-    },
-
-    closeAssessment(assessmentId) {
-        return apiClient.post(
-            `/assessments/${assessmentId}/close`
-        );
-    },
-
-    // Question operations
-
-    addQuestion(assessmentId, data) {
-        return apiClient.post(
-            `/assessments/${assessmentId}/questions`,
-            data
-        );
-    },
-
-    getQuestions(assessmentId) {
-        return apiClient.get(
-            `/assessments/${assessmentId}/questions`
-        );
-    },
-
-    updateQuestion(questionId, data) {
-        return apiClient.put(
-            `/questions/${questionId}`,
-            data
-        );
-    },
-
-    deleteQuestion(questionId) {
-        return apiClient.delete(
-            `/questions/${questionId}`
-        );
-    },
-
-    // Option operations
-
-    addOption(questionId, data) {
-        return apiClient.post(
-            `/questions/${questionId}/options`,
-            data
-        );
-    },
-
-    getOptions(questionId) {
-        return apiClient.get(
-            `/questions/${questionId}/options`
-        );
-    },
-
-    updateOption(optionId, data) {
-        return apiClient.put(
-            `/options/${optionId}`,
-            data
-        );
-    },
-
-    deleteOption(optionId) {
-        return apiClient.delete(
-            `/options/${optionId}`
-        );
-    },
-
-    // Trainer and administrator result operations
-
-    getAssessmentResults(assessmentId) {
-        return apiClient.get(
-            `/assessments/${assessmentId}/results`
-        );
-    },
-
-    getLearnerAssessmentResults(assessmentId, learnerId) {
-        return apiClient.get(
-            `/assessments/${assessmentId}/results/learners/${learnerId}`
-        );
-    },
-
-    getResultDetails(attemptId) {
-        return apiClient.get(
-            `/results/${attemptId}`
-        );
-    },
-
-    // Learner operations
-
-    getPublishedAssessments(courseId) {
-        return apiClient.get(
-            `/courses/${courseId}/learner-assessments`
-        );
-    },
-
-    getLearnerAssessment(assessmentId) {
-        return apiClient.get(
-            `/learner-assessments/${assessmentId}`
-        );
-    },
-
-    submitAssessment(assessmentId, answers) {
-        return apiClient.post(
-            `/assessments/${assessmentId}/attempts`,
-            { answers }
-        );
-    },
-
-    getAssessmentAttempts(assessmentId) {
-        return apiClient.get(
-            `/assessments/${assessmentId}/attempts`
-        );
-    },
-
-    getMyAttempts() {
-        return apiClient.get("/attempts");
-    },
-
-    getAttemptDetails(attemptId) {
-        return apiClient.get(`/attempts/${attemptId}`);
-    }
+    async getMyAttempts() { return (await apiClient.get("/attempts")).map(attemptView); },
+    async getAttemptDetails(id) { return resultView(await apiClient.get(`/attempts/${id}`)); },
+    async approveQuestion(id) { return questionView(await apiClient.post(`/questions/${id}/approve`)); }
 };

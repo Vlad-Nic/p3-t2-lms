@@ -39,12 +39,14 @@ function LearnerWorkspace({ courseId }) {
     const [loadError, setLoadError] = useState("");
     const [historyError, setHistoryError] = useState("");
     const [retry, setRetry] = useState(0);
+    const [canSubmit, setCanSubmit] = useState(USE_MOCK_API);
+    const requestCourseId = USE_MOCK_API ? Number(courseId) : courseId;
     const [liveCourse, setLiveCourse] = useState(null);
     const course = USE_MOCK_API ? demoCourses.find(c => c.id === Number(courseId)) : liveCourse;
     useEffect(() => {
         if (USE_MOCK_API) return;
         let active = true;
-        loadEnrollmentCourses([{ courseId: Number(courseId) }], false).then(courses => {
+        loadEnrollmentCourses([{ courseId: requestCourseId }], false).then(courses => {
             if (active) setLiveCourse(courses.find(c => String(c.id) === courseId) ?? null);
         }).catch(() => { /* Course title fallback remains available. */ });
         return () => { active = false; };
@@ -60,12 +62,14 @@ function LearnerWorkspace({ courseId }) {
             setAssessments([]);
             setAttempts([]);
             try {
-                const data = await assessmentService.getPublishedAssessments(Number(courseId));
+                const data = await assessmentService.getPublishedAssessments(requestCourseId);
                 if (!active) return;
                 setAssessments(data);
                 try {
+                    let enrollments = !USE_MOCK_API ? await enrollmentService.getEnrollments() : [];
+                    if (active && !USE_MOCK_API) setCanSubmit(enrollments.some(e => String(e.courseId) === courseId && e.status === "CONFIRMED"));
                     const history = await assessmentService.getMyAttempts();
-                    const enrollments = history.some(a => a.courseId == null) ? await enrollmentService.getEnrollments() : [];
+                    if (USE_MOCK_API && history.some(a => a.courseId == null)) enrollments = await enrollmentService.getEnrollments();
                     const ids = new Set(enrollments.filter(e => String(e.courseId) === courseId).map(e => String(e.id)));
                     if (active) setAttempts(history.filter(a => a.courseId != null ? String(a.courseId) === courseId : ids.has(String(a.enrollmentId)))
                         .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt) || b.id - a.id));
@@ -83,7 +87,7 @@ function LearnerWorkspace({ courseId }) {
     }, [courseId, retry]);
 
     async function startAssessment(id) {
-        if (busy) return;
+        if (busy || !canSubmit) return;
         setBusy(true); setError("");
         try {
             const data = await assessmentService.getLearnerAssessment(id);
@@ -140,11 +144,12 @@ function LearnerWorkspace({ courseId }) {
         </Card> : stage === "list" ? <>
             <section className="m4-learning-section">
                 <h2>Available assessments</h2>
+                {!canSubmit && <p>Only confirmed enrollments can submit assessments. Your attempt history remains available.</p>}
                 {assessments.length === 0 ? <EmptyState title="No assessments available yet." description="Published assessments will appear here." /> : <div className="m4-course-grid">
                     {assessments.map(a => <Card as="article" key={a.id}>
                         <StatusBadge status={a.status} />
                         <h3>{a.title}</h3><p>{a.description}</p><p>Passing score: <strong>{a.passingPercentage}%</strong></p>
-                        <Button className="m4-button-primary" disabled={busy} onClick={() => startAssessment(a.id)}>Start assessment</Button>
+                        <Button className="m4-button-primary" disabled={busy || !canSubmit} onClick={() => startAssessment(a.id)}>Start assessment</Button>
                     </Card>)}
                 </div>}
             </section>
@@ -157,6 +162,6 @@ function LearnerWorkspace({ courseId }) {
                     </tbody></table>
                 </Card>}
             </section>
-        </> : stage === "attempt" ? <AssessmentAttempt key={detail.assessment.id} detail={detail} busy={busy} onSubmit={submitAssessment} onCancel={exitAssessment} /> : <AssessmentResult result={result} detail={detail} busy={busy} historical={stage === "history"} onRetake={() => startAssessment(detail.assessment.id)} onBack={backToList} />}
+        </> : stage === "attempt" ? <AssessmentAttempt key={detail.assessment.id} detail={detail} busy={busy} onSubmit={submitAssessment} onCancel={exitAssessment} /> : <AssessmentResult result={result} detail={detail} busy={busy} historical={stage === "history"} onRetake={canSubmit ? () => startAssessment(detail.assessment.id) : undefined} onBack={backToList} />}
     </main>;
 }

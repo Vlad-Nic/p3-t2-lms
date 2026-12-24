@@ -1,3 +1,4 @@
+import { apiClient } from "../../../services/apiClient.js";
 import { getCourse } from
     "../../courses/services/courseApi.js";
 
@@ -45,7 +46,9 @@ export function mapCourseMetadata(course, courseId) {
 
 async function loadCourseMetadata(courseId) {
     try {
-        const course = await getCourse(courseId);
+        const course = typeof courseId === "string" && courseId.includes("-")
+            ? await apiClient.get(`/courses/${courseId}`)
+            : await getCourse(courseId);
 
         if (!isValidCourseMetadata(course, courseId)) {
             return createFallbackCourse(courseId);
