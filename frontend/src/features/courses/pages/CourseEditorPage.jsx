@@ -94,7 +94,10 @@ export default function CourseEditorPage({ courseId, isAdmin = false, api = cour
             }
             return;
         }
-        await change(() => api.updateCourse(courseId, values), "Course details saved.");
+        // course-service replaces the whole course: send the version last read (to
+        // detect two people editing) and keep the level, which this form doesn't edit.
+        const { version, level } = state.course;
+        await change(() => api.updateCourse(courseId, { ...values, version, level }), "Course details saved.");
     }
 
     const backLink = <Link to="/courses/manage">Back to my courses</Link>;
@@ -110,12 +113,15 @@ export default function CourseEditorPage({ courseId, isAdmin = false, api = cour
     if (isNew) {
         return (
             <CourseManagementLayout title="New course" actions={backLink} error={error}>
-                <p>The course starts as a draft. You can add objectives and prerequisites after saving.</p>
+                <p>The course starts as a draft.</p>
                 <CourseForm categories={categories} onSubmit={handleDetails} submitLabel="Create course" saving={saving} />
             </CourseManagementLayout>
         );
     }
 
+    // course-service has no objectives, prerequisites or trainer assignment yet,
+    // so those sections are hidden when the course has no objectives list.
+    const hasExtras = Array.isArray(course.objectives);
     const objectives = course.objectives ?? [];
     const prerequisites = course.prerequisites ?? [];
     // Offer only other courses that are not already prerequisites.
@@ -128,6 +134,7 @@ export default function CourseEditorPage({ courseId, isAdmin = false, api = cour
             <CourseForm key={course.id} initialCourse={course} categories={categories}
                         onSubmit={handleDetails} saving={saving} />
 
+            {hasExtras && (<>
             <h2>Objectives</h2>
             {objectives.length === 0 ? <p>No objectives yet. A course needs one before it can be published.</p> : (
                 <ol>
@@ -177,6 +184,7 @@ export default function CourseEditorPage({ courseId, isAdmin = false, api = cour
                     <Button type="submit" disabled={saving}>Assign trainer</Button>
                 </form>
             )}
+            </>)}
         </CourseManagementLayout>
     );
 }
