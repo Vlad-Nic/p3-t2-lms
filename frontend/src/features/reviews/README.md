@@ -1,25 +1,37 @@
-# Module 5: Reviews & Learner Feedback frontend
+# M5 Reviews frontend
 
-Structure only: screens and review APIs have not been implemented.
+Calls review-service through the gateway. Every call is in `services/reviewApi.js`.
 
-Use React/Vite and the existing JavaScript convention (.jsx/.js).
-Follow Atomic Design within this feature:
+## Course reviews (`/courses/:courseId/reviews`)
 
-- Shared atoms: reuse src/components/atoms (Button, Input, Badge, Icon).
-- Molecules: RatingStars, RatingInput, ReviewTextField, ModerationStatusBadge.
-- Organisms: ReviewForm, ReviewCard, ReviewList, CourseRatingSummary, ReviewModerationTable.
-- Templates: reuse shared layouts; add ReviewModerationLayout only if needed.
-- Pages: CourseReviewsPage, WriteReviewPage, ReviewModerationPage.
-- Services: reviewApi.js, using the shared API client and VITE_API_BASE_URL.
-- Types: review.types.js can hold JSDoc contracts; do not introduce TypeScript without team agreement.
-- Mocks: clearly identified Sprint 1 fixtures, not silent production fallbacks.
-- Tests: component, service and role-aware page tests; configure Jest with M1.
+- Rating summary: `GET /api/v1/courses/{id}/rating` (`averageRating`, `reviewCount`, VISIBLE reviews only).
+- Review list: `GET /api/v1/courses/{id}/reviews?page=&size=10`. The service returns a page
+  (`{ content, page, size, totalElements, totalPages }`), newest first. "Show more reviews"
+  loads the next page and skips any review already shown.
+- Learner panel: finds the learner's enrollment for the course with `GET /api/v1/enrollments`
+  (normalised by M4's `normalizeEnrollment`, so `id` is the `enrollmentId`). A COMPLETED
+  enrollment loads `GET /api/v1/enrollments/{id}/review`; a 404 means no review yet, so the form shows.
+- Review form: `POST /api/v1/enrollments/{id}/reviews` with `{ rating, comment }` (1 to 5, comment
+  up to 2000 characters or null). Reviews are VISIBLE as soon as they are posted.
 
-Pages own data fetching and pass data down. Atoms are stateless.
-Ratings (1–5), written reviews, the course rating summary and admin moderation
-(approve/hide) belong here. Only learners with a completed enrolment can review,
-and only once per enrolment; enrolment and completion data come from M4 and M3.
-UI eligibility checks do not replace backend JWT/RBAC and eligibility rules.
+The course details page shows the rating summary with a link to the reviews page, and My learning
+links to it from a completed course.
 
-Add tests alongside implementation using TDD; overall coverage must exceed 95%.
-Do not add empty .jsx files or imports for components that do not exist.
+## Review moderation (`/admin/reviews`, ADMIN)
+
+- List: `GET /api/v1/admin/reviews?status=&page=&size=10`, filtered by All, Visible or Hidden.
+- Course names: `GET /api/v1/courses/{id}` once per course. If it fails, the item shows a short course id.
+- Hide / Show again: `PATCH /api/v1/admin/reviews/{id}/moderation` with `{ "status": "HIDDEN" }` or
+  `{ "status": "VISIBLE" }`. The item updates in place; under a status filter it leaves the list once it
+  no longer matches. One update runs at a time.
+
+Learners are shown by a short id; P3 has no learner-name lookup an admin page can use per review.
+
+## Verification
+
+    npm.cmd --prefix .\frontend run test:run
+    npm.cmd --prefix .\frontend run build
+
+Manual check against `docker compose up`: complete a course as a learner, post a review, see it in the
+list and in the rating; as an admin, hide it and confirm it disappears from the course page and the
+average; show it again.

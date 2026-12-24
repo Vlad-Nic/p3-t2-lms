@@ -2,6 +2,7 @@ package com.syskan.lms.review.api;
 
 import com.syskan.lms.review.application.RatingSummary;
 import com.syskan.lms.review.application.ReviewService;
+import com.syskan.lms.review.domain.ReviewModerationStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -61,6 +63,15 @@ public class ReviewController {
     @Operation(summary = "Average rating and count of visible reviews for a course")
     public RatingSummary getCourseRating(@PathVariable UUID courseId) {
         return reviewService.getCourseRating(courseId);
+    }
+
+    @GetMapping("/admin/reviews")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Every review for moderation, newest first, optionally only VISIBLE or HIDDEN (admin)")
+    public PageResponse<ReviewResponse> getReviewsForModeration(
+            @RequestParam(required = false) ReviewModerationStatus status,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return PageResponse.from(reviewService.getReviewsForModeration(status, pageable).map(ReviewResponse::from));
     }
 
     @PatchMapping("/admin/reviews/{reviewId}/moderation")

@@ -4,9 +4,8 @@ import RatingStars from "../atoms/RatingStars.jsx";
 import { createReview, getMyEnrollments, getMyReview } from "../../services/reviewApi.js";
 
 const STATUS_MESSAGES = {
-    WAITING: "Waiting for an admin to approve it.",
-    PUBLISHED: "Published. It appears in the list below.",
-    HIDDEN: "An admin has hidden this review.",
+    VISIBLE: "Posted. It appears in the list below.",
+    HIDDEN: "An admin has hidden this review, so other learners can't see it.",
 };
 
 function formatDate(value) {
@@ -87,7 +86,7 @@ export default function LearnerReviewPanel({
                 <h2>Your review</h2>
                 <p>You reviewed this course on {formatDate(review.createdAt)}.</p>
                 <RatingStars value={review.rating} />
-                {review.content && <p>{review.content}</p>}
+                {review.comment && <p>{review.comment}</p>}
                 <p className="m5-meta">{STATUS_MESSAGES[review.moderationStatus] ?? ""}</p>
             </section>
         );

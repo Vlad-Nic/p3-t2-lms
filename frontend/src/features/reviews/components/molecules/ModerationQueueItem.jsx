@@ -7,23 +7,36 @@ function formatDate(value) {
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
 }
 
-export default function ModerationQueueItem({ review, busy = false, onModerate }) {
+function shortId(id) {
+    return String(id ?? "").slice(0, 8);
+}
+
+export default function ModerationQueueItem({ review, courseTitle, busy = false, onModerate }) {
+    const hidden = review.moderationStatus === "HIDDEN";
     return (
-        <li aria-label={`Review ${review.id}`} className="m4-card">
-            <RatingStars value={review.rating} />
-            {review.content ? <p>{review.content}</p> : <p><em>No written review</em></p>}
+        <li aria-label={`Review of ${courseTitle || "course " + shortId(review.courseId)}`} className="m4-card">
+            <div className="m5-moderation-heading">
+                <RatingStars value={review.rating} />
+                <span className={`m5-status m5-status--${hidden ? "hidden" : "visible"}`}>
+                    {hidden ? "Hidden" : "Visible"}
+                </span>
+            </div>
+            {review.comment ? <p>{review.comment}</p> : <p><em>No written review</em></p>}
             <small className="m5-meta">
-                <Link to={`/courses/${review.courseId}/reviews`}>{review.courseTitle || `Course ${review.courseId}`}</Link>
-                {" · "}{review.learnerName || `Learner ${review.learnerId}`}
+                <Link to={`/courses/${review.courseId}/reviews`}>{courseTitle || `Course ${shortId(review.courseId)}`}</Link>
+                {" · "}Learner {shortId(review.learnerId)}
                 {" · "}{formatDate(review.createdAt)}
             </small>
             <div className="moderation-actions">
-                <Button className="m4-button-primary" disabled={busy} onClick={() => onModerate(review, "PUBLISHED")}>
-                    Publish
-                </Button>
-                <Button className="m4-button-secondary" disabled={busy} onClick={() => onModerate(review, "HIDDEN")}>
-                    Hide
-                </Button>
+                {hidden ? (
+                    <Button className="m4-button-primary" disabled={busy} onClick={() => onModerate(review, "VISIBLE")}>
+                        Show again
+                    </Button>
+                ) : (
+                    <Button className="m4-button-secondary" disabled={busy} onClick={() => onModerate(review, "HIDDEN")}>
+                        Hide
+                    </Button>
+                )}
             </div>
         </li>
     );
