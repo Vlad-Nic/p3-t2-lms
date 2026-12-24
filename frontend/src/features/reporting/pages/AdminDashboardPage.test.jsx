@@ -1,42 +1,52 @@
 import { render, screen, within } from '@testing-library/react';
 import AdminDashboardPage from './AdminDashboardPage.jsx';
 
-describe('AdminDashboardPage', () => {
-  it('shows the four summary counts under their matching labels', () => {
-    // Arrange: provide sample dashboard totals.
-    const summary = {
-      totalUsers: 120,
-      totalCourses: 18,
-      totalEnrolments: 240,
-      totalCompletions: 86,
-    };
+const summary = {
+  totalNotifications: 120,
+  unreadNotifications: 34,
+  notificationsByType: {
+    ENROLLMENT_CONFIRMED: 52,
+    ENROLLMENT_REJECTED: 6,
+    ASSESSMENT_GRADED: 41,
+    COURSE_ARCHIVED: 3,
+    REVIEW_POSTED: 18,
+  },
+};
 
-    // Act: display the dashboard.
+function expectCard(label, value) {
+  const card = screen.getByRole('region', { name: label });
+  expect(within(card).getByText(value, { exact: true })).toBeVisible();
+}
+
+describe('AdminDashboardPage', () => {
+  it('shows the notification totals from the report summary', () => {
     render(<AdminDashboardPage summary={summary} />);
 
-    // Assert: the dashboard heading is visible.
-    expect(
-      screen.getByRole('heading', {
-        name: 'Admin dashboard',
-      }),
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
+    expectCard('Notifications sent', '120');
+    expectCard('Unread', '34');
+    expectCard('Read', '86');
+  });
 
-    const expectedMetrics = [
-      ['Users', '120'],
-      ['Courses', '18'],
-      ['Enrollments', '240'],
-      ['Completions', '86'],
-    ];
+  it('shows a card for every notification type', () => {
+    render(<AdminDashboardPage summary={summary} />);
 
-    // Each number must appear inside its own named card.
-    for (const [label, value] of expectedMetrics) {
-      const card = screen.getByRole('region', {
-        name: label,
-      });
+    expect(screen.getByRole('heading', { name: 'By notification type' })).toBeVisible();
+    expectCard('Enrollment confirmed', '52');
+    expectCard('Enrollment rejected', '6');
+    expectCard('Assessment graded', '41');
+    expectCard('Course archived', '3');
+    expectCard('New review on my course', '18');
+  });
 
-      expect(
-        within(card).getByText(value, { exact: true }),
-      ).toBeVisible();
-    }
+  it('shows zero for a type the report does not mention', () => {
+    render(
+      <AdminDashboardPage
+        summary={{ totalNotifications: 2, unreadNotifications: 1, notificationsByType: { ASSESSMENT_GRADED: 2 } }}
+      />,
+    );
+
+    expectCard('Assessment graded', '2');
+    expectCard('Course archived', '0');
   });
 });

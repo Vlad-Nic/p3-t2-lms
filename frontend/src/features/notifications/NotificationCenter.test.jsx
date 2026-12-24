@@ -5,9 +5,13 @@ import NotificationCenter from './NotificationCenter.jsx';
 
 afterEach(() => jest.restoreAllMocks());
 
+function page(...content) {
+  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+}
+
 it('decreases the unread count after marking a notification as read', async () => {
   const user = userEvent.setup();
-  const get = jest.spyOn(apiClient, 'get').mockResolvedValue([]);
+  const get = jest.spyOn(apiClient, 'get').mockResolvedValue(page());
   const patch = jest.spyOn(apiClient, 'patch').mockResolvedValue(null);
 
   render(
@@ -76,9 +80,9 @@ function findReadButton() {
 it('retries a failed list request when the bell is reopened', async () => {
   const user = userEvent.setup();
   jest.spyOn(apiClient, 'get')
-    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(page())
     .mockRejectedValueOnce(new Error('List request failed'))
-    .mockResolvedValueOnce([notice]);
+    .mockResolvedValueOnce(page(notice));
   render(<NotificationCenter loadFromApi />);
 
   await user.click(bell());
@@ -100,10 +104,10 @@ it('keeps the newer notification list when an older request finishes later', asy
   render(<NotificationCenter loadFromApi />);
 
   await user.click(bell());
-  await act(async () => refresh.resolve([courseNotice]));
+  await act(async () => refresh.resolve(page(courseNotice)));
   expect(screen.getByText(courseNotice.title)).toBeVisible();
 
-  await act(async () => initial.resolve([notice]));
+  await act(async () => initial.resolve(page(notice)));
   expect(screen.getByText(courseNotice.title)).toBeVisible();
   expect(screen.queryByText(notice.title)).not.toBeInTheDocument();
 });
@@ -111,7 +115,7 @@ it('keeps the newer notification list when an older request finishes later', asy
 it('blocks duplicate read requests and lets the user retry a failed save', async () => {
   const user = userEvent.setup();
   const save = deferredRequest();
-  jest.spyOn(apiClient, 'get').mockResolvedValue([notice]);
+  jest.spyOn(apiClient, 'get').mockResolvedValue(page(notice));
   const patch = jest.spyOn(apiClient, 'patch')
     .mockReturnValueOnce(save.promise)
     .mockResolvedValueOnce(null);
@@ -138,7 +142,7 @@ it.each([true, false])('preserves read status during a refresh (refresh finishes
   const user = userEvent.setup();
   const save = deferredRequest();
   const refresh = deferredRequest();
-  const get = jest.spyOn(apiClient, 'get').mockResolvedValue([notice]);
+  const get = jest.spyOn(apiClient, 'get').mockResolvedValue(page(notice));
   jest.spyOn(apiClient, 'patch').mockReturnValue(save.promise);
   render(<NotificationCenter loadFromApi />);
 
@@ -150,16 +154,59 @@ it.each([true, false])('preserves read status during a refresh (refresh finishes
   expect(await findReadButton()).toBeDisabled();
 
   if (refreshFirst) {
-    await act(async () => refresh.resolve([notice, courseNotice]));
+    await act(async () => refresh.resolve(page(notice, courseNotice)));
     expect(await findReadButton()).toBeDisabled();
     await act(async () => save.resolve(null));
   } else {
     await act(async () => save.resolve(null));
-    await act(async () => refresh.resolve([notice, courseNotice]));
+    await act(async () => refresh.resolve(page(notice, courseNotice)));
   }
 
   const panel = within(screen.getByRole('region', { name: 'Notifications' }));
   expect(panel.getByText(courseNotice.title)).toBeVisible();
   expect(panel.getByText('0 unread')).toBeVisible();
   expect(panel.queryByRole('button', { name: 'Mark Enrollment confirmed as read' })).not.toBeInTheDocument();
+});
+
+it('loads the first page of notifications from M6 and shows the message body', async () => {
+  const user = userEvent.setup();
+  const get = jest.spyOn(apiClient, 'get').mockResolvedValue(page({
+    id: 'a3c1e0f2-5b6d-4e7f-8a9b-0c1d2e3f4a5b',
+    type: 'ASSESSMENT_GRADED',
+    title: 'Assessment result available',
+    body: 'Your Java Basics quiz was graded: 85%.',
+    read: false,
+    createdAt: '2026-12-21T10:05:00Z',
+  }));
+  render(<NotificationCenter loadFromApi />);
+
+  await user.click(bell());
+
+  expect(get).toHaveBeenCalledWith('/notifications?page=0&size=20');
+  expect(await screen.findByText('Your Java Basics quiz was graded: 85%.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible();
+});
+
+it('marks a notification read with its UUID', async () => {
+  const user = userEvent.setup();
+  const id = 'a3c1e0f2-5b6d-4e7f-8a9b-0c1d2e3f4a5b';
+  jest.spyOn(apiClient, 'get').mockResolvedValue(page({ id, title: 'Enrollment confirmed', read: false }));
+  const patch = jest.spyOn(apiClient, 'patch').mockResolvedValue({ id, read: true });
+  render(<NotificationCenter loadFromApi />);
+
+  await user.click(bell());
+  await user.click(await findReadButton());
+
+  expect(patch).toHaveBeenCalledWith(`/notifications/${id}/read`);
+  expect(screen.getByText('0 unread')).toBeVisible();
+});
+
+it('shows an error instead of an empty list when the response is not a page', async () => {
+  const user = userEvent.setup();
+  jest.spyOn(apiClient, 'get').mockResolvedValue([notice]);
+  render(<NotificationCenter loadFromApi />);
+
+  await user.click(bell());
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notifications');
 });

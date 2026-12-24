@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiClient } from '../../services/apiClient.js';
+import { getNotifications, markNotificationRead } from './services/notificationApi.js';
 import NotificationPanel from './NotificationPanel.jsx';
 
 export default function NotificationCenter({
@@ -20,10 +20,7 @@ export default function NotificationCenter({
     setLoadError(null);
 
     try {
-      const received = await apiClient.get('/notifications');
-      if (!Array.isArray(received)) {
-        throw new Error('Expected a notification list');
-      }
+      const received = await getNotifications();
       if (request === latestRequest.current) {
         setNotifications((current) => {
           // A list request may have started before a successful mark-as-read.
@@ -61,7 +58,7 @@ export default function NotificationCenter({
       setPendingReadIds(new Set(pending));
       setReadError(null);
       try {
-        await apiClient.patch(`/notifications/${encodeURIComponent(notificationId)}/read`);
+        await markNotificationRead(notificationId);
       } catch {
         setReadError('Could not mark the notification as read. Try again.');
         return;

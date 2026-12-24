@@ -14,10 +14,12 @@ beforeEach(() => {
   const get = apiClient.get;
   const responses = {
     '/enrollments': [],
-    '/admin/reports/summary': { totalUsers: 14, totalCourses: 4, totalEnrolments: 9, totalCompletions: 3 },
+    '/admin/reports/summary': { totalNotifications: 14, unreadNotifications: 4, notificationsByType: { ENROLLMENT_CONFIRMED: 9, REVIEW_POSTED: 5 } },
   };
   jest.spyOn(apiClient, 'get').mockImplementation((path) => {
-    if (path === '/notifications') return Promise.resolve(notifications);
+    if (path === '/notifications?page=0&size=20') {
+      return Promise.resolve({ content: notifications, page: 0, size: 20, totalElements: notifications.length, totalPages: 1 });
+    }
     return Object.hasOwn(responses, path) ? Promise.resolve(responses[path]) : get(path);
   });
 });
@@ -41,7 +43,7 @@ function signIn(roles) {
 
 function expectNoDashboardMetrics() {
   expect(screen.queryByRole('heading', { name: 'Admin dashboard' })).not.toBeInTheDocument();
-  for (const label of ['Users', 'Courses', 'Enrollments', 'Completions']) {
+  for (const label of ['Notifications sent', 'Unread', 'Read']) {
     expect(screen.queryByRole('region', { name: label })).not.toBeInTheDocument();
   }
 }
@@ -68,7 +70,7 @@ describe('M6 integration with the routed app', () => {
     await user.click(screen.getByRole('button', { name: /^Notifications\b/ }));
     await user.click(await screen.findByRole('button', { name: 'Mark Enrollment confirmed as read' }));
 
-    expect(apiClient.get).toHaveBeenCalledWith('/notifications');
+    expect(apiClient.get).toHaveBeenCalledWith('/notifications?page=0&size=20');
     expect(markRead).toHaveBeenCalledWith('/notifications/70/read');
     const panel = screen.getByRole('region', { name: 'Notifications' });
     expect(await within(panel).findByText('0 unread')).toBeVisible();
@@ -89,7 +91,7 @@ describe('M6 integration with the routed app', () => {
     expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible();
   });
 
-  it('an administrator logs in, lands on /admin and sees the four totals', async () => {
+  it('an administrator logs in, lands on /admin and sees the notification totals', async () => {
     const user = userEvent.setup();
     renderAt('/login');
 
@@ -98,7 +100,7 @@ describe('M6 integration with the routed app', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
-    for (const [label, value] of [['Users', '14'], ['Courses', '4'], ['Enrollments', '9'], ['Completions', '3']]) {
+    for (const [label, value] of [['Notifications sent', '14'], ['Unread', '4'], ['Read', '10'], ['New review on my course', '5']]) {
       expect(within(await screen.findByRole('region', { name: label })).getByText(value)).toBeVisible();
     }
     expect(apiClient.get).toHaveBeenCalledWith('/admin/reports/summary');

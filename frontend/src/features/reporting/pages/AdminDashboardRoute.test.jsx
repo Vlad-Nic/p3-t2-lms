@@ -10,7 +10,7 @@ jest.mock("../../../config/apiConfig.js", () => ({
 }));
 jest.mock("../../identity/auth/AuthContext.jsx", () => ({ useAuth: jest.fn() }));
 
-const currentSummary = { totalUsers: 8, totalCourses: 4, totalEnrolments: 2, totalCompletions: 1 };
+const currentSummary = { totalNotifications: 8, unreadNotifications: 2, notificationsByType: { ENROLLMENT_CONFIRMED: 8 } };
 
 function signIn(id) {
     useAuth.mockReturnValue({ user: { id, roles: ["ADMIN"] } });
@@ -34,10 +34,10 @@ it("ignores the previous account's result when the signed-in user changes", asyn
 
     signIn(2);
     rerender(<AdminDashboardRoute />);
-    expect(within(await screen.findByRole("region", { name: "Users" })).getByText("8")).toBeVisible();
+    expect(within(await screen.findByRole("region", { name: "Notifications sent" })).getByText("8")).toBeVisible();
 
-    await act(async () => resolvePrevious({ ...currentSummary, totalUsers: 21 }));
-    expect(within(screen.getByRole("region", { name: "Users" })).getByText("8")).toBeVisible();
+    await act(async () => resolvePrevious({ ...currentSummary, totalNotifications: 21 }));
+    expect(within(screen.getByRole("region", { name: "Notifications sent" })).getByText("8")).toBeVisible();
     expect(screen.queryByText("21")).not.toBeInTheDocument();
     expect(get).toHaveBeenCalledTimes(2);
 });
@@ -47,7 +47,7 @@ it("shows an error if the admin summary request fails", async () => {
     render(<AdminDashboardRoute />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Dashboard metrics are unavailable.");
-    expect(screen.queryByRole("region", { name: "Users" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Notifications sent" })).not.toBeInTheDocument();
 });
 
 it("uses preview totals in mock mode without requesting the admin report", () => {
@@ -55,6 +55,14 @@ it("uses preview totals in mock mode without requesting the admin report", () =>
     const get = jest.spyOn(apiClient, "get").mockResolvedValue(currentSummary);
     render(<AdminDashboardRoute />);
 
-    expect(within(screen.getByRole("region", { name: "Users" })).getByText("120")).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Notifications sent" })).getByText("120")).toBeVisible();
     expect(get).not.toHaveBeenCalled();
+});
+
+it("loads the notification report summary from M6", async () => {
+    const get = jest.spyOn(apiClient, "get").mockResolvedValue(currentSummary);
+    render(<AdminDashboardRoute />);
+
+    expect(within(await screen.findByRole("region", { name: "Unread" })).getByText("2")).toBeVisible();
+    expect(get).toHaveBeenCalledWith("/admin/reports/summary");
 });
