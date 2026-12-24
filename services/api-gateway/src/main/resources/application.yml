@@ -48,7 +48,7 @@ spring:
               order: 100
               uri: ${services.course}
               predicates:
-                - Path=/api/v1/courses/**
+                - Path=/api/v1/courses/**,/api/v1/categories/**
 
 services:
   identity: ${IDENTITY_URL:http://localhost:8081}
