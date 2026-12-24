@@ -52,6 +52,9 @@ class TokenServiceTest {
         assertThat(UUID.fromString(jwt.getId())).isNotNull();
         assertThat(jwt.getIssuedAt()).isEqualTo(now);
         assertThat(jwt.getExpiresAt()).isEqualTo(now.plusSeconds(900));
+        assertThat(response.user().email()).isEqualTo("ana@example.com");
+        assertThat(response.user().firstName()).isEqualTo("Ana");
+        assertThat(response.user().roles()).containsExactlyInAnyOrder(RoleName.LEARNER, RoleName.TRAINER);
     }
 
     @Test

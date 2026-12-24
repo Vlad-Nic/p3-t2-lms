@@ -14,6 +14,14 @@ public interface CourseRepository extends JpaRepository<Course, UUID> {
     // "My courses" for a trainer: WHERE trainer_id = ?  (uses idx_courses_trainer)
     List<Course> findByTrainerId(UUID trainerId);
 
+    // GET /courses/manage: one page of a trainer's courses in every status.
+    @EntityGraph(attributePaths = "category")
+    Page<Course> findByTrainerId(UUID trainerId, Pageable page);
+
+    @Override
+    @EntityGraph(attributePaths = "category")
+    Page<Course> findAll(Pageable page);
+
     // Catalogue filter: WHERE status = ? AND category_id = ?, one page at a time
     // (uses idx_courses_status_category). Category_Id = "the id inside category".
     Page<Course> findByStatusAndCategory_Id(CourseStatus status, UUID categoryId, Pageable pageable);

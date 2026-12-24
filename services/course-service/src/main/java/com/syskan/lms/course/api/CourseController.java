@@ -37,6 +37,18 @@ public class CourseController {
         return PageResponse.from(service.search(q, categoryId, PageRequest.of(page, size, sorting)));
     }
 
+    // Trainers see their own courses, admins every course. Learners get 403.
+    @GetMapping("/manage")
+    public PageResponse<CourseResponse> manage(@RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "20") int size) {
+        CourseActor actor = user.writer();
+        if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Invalid paging");
+        }
+        Sort sorting = Sort.by("title").and(Sort.by("id"));
+        return PageResponse.from(service.manageable(actor, PageRequest.of(page, size, sorting)));
+    }
+
     @GetMapping("/{id}")
     public CourseResponse get(@PathVariable UUID id) {
         return service.getCourse(user.reader(), id);
