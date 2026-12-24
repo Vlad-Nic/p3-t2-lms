@@ -21,10 +21,11 @@ test("M4 trainer creates a quiz, learner enrolls and takes it, trainer views res
         const course = await ok(await trainer.api.post("/api/v1/courses", {
             data: { title, description: "M4 UI integration fixture", categoryId: JAVA_CATEGORY, level: "BEGINNER" }
         }));
-        await ok(await trainer.api.patch(`/api/v1/courses/${course.id}/publish`));
+        expect(course.status).toBe("DRAFT");
         trainerPage.on("dialog", d => d.accept());
         learnerPage.on("dialog", d => d.accept());
         await openAs(trainerPage, trainer, "/trainer/assessments");
+        // The trainer must be able to select their course before it is published.
         await trainerPage.getByLabel("Course", { exact: true }).selectOption(course.id);
         await trainerPage.getByLabel("Assessment title").fill("M4 demo quiz");
         await trainerPage.getByLabel("Description", { exact: true }).fill("Check understanding");
@@ -37,6 +38,7 @@ test("M4 trainer creates a quiz, learner enrolls and takes it, trainer views res
         await trainerPage.getByRole("checkbox", { name: "Option 2 is correct" }).check();
         await trainerPage.getByRole("button", { name: "Add question" }).click();
         await expect(trainerPage.getByText("Question added successfully.")).toBeVisible();
+        await ok(await trainer.api.patch(`/api/v1/courses/${course.id}/publish`));
         await trainerPage.getByRole("button", { name: "Publish assessment" }).click();
         await expect(trainerPage.getByText("Assessment published successfully.")).toBeVisible();
 
