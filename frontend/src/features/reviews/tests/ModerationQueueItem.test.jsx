@@ -3,7 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import ModerationQueueItem from "../components/molecules/ModerationQueueItem.jsx";
 
-const review = { id: 3, courseId: 1, learnerId: 7, rating: 4, content: "Great pacing", createdAt: "2026-12-01T10:00:00Z" };
+const review = {
+    id: "3a1f0c2e-0000-4000-8000-000000000003",
+    courseId: "c0ffee00-1111-4222-8333-444455556666",
+    learnerId: "7e57e570-aaaa-4bbb-8ccc-dddddddddddd",
+    rating: 4,
+    comment: "Great pacing",
+    moderationStatus: "VISIBLE",
+    createdAt: "2026-12-01T10:00:00Z",
+};
 
 function renderItem(props = {}) {
     const onModerate = jest.fn();
@@ -17,32 +25,38 @@ function renderItem(props = {}) {
     return onModerate;
 }
 
-test("shows the review details and a link to the course reviews", () => {
-    renderItem();
+test("shows the review, its status and a link to the course reviews", () => {
+    renderItem({ courseTitle: "Java Basics" });
     expect(screen.getByText("Great pacing")).toBeInTheDocument();
+    expect(screen.getByText("Visible")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "4.0 out of 5 stars" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Course 1" })).toHaveAttribute("href", "/courses/1/reviews");
-    expect(screen.getByText(/Learner 7/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Java Basics" }))
+        .toHaveAttribute("href", `/courses/${review.courseId}/reviews`);
+    expect(screen.getByText(/Learner 7e57e570/)).toBeInTheDocument();
 });
 
-test("publish and hide call onModerate with the matching status", async () => {
+test("falls back to a short course id before the title loads", () => {
+    renderItem();
+    expect(screen.getByRole("link", { name: "Course c0ffee00" })).toBeInTheDocument();
+});
+
+test("a visible review can be hidden", async () => {
     const onModerate = renderItem();
-    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
     await userEvent.click(screen.getByRole("button", { name: "Hide" }));
-    expect(onModerate).toHaveBeenNthCalledWith(1, review, "PUBLISHED");
-    expect(onModerate).toHaveBeenNthCalledWith(2, review, "HIDDEN");
+    expect(onModerate).toHaveBeenCalledWith(review, "HIDDEN");
+    expect(screen.queryByRole("button", { name: "Show again" })).not.toBeInTheDocument();
 });
 
-test("buttons are disabled while busy and a missing comment is labelled", () => {
-    renderItem({ busy: true, review: { ...review, content: null } });
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+test("a hidden review can be shown again", async () => {
+    const hidden = { ...review, moderationStatus: "HIDDEN" };
+    const onModerate = renderItem({ review: hidden });
+    expect(screen.getByText("Hidden")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show again" }));
+    expect(onModerate).toHaveBeenCalledWith(hidden, "VISIBLE");
+});
+
+test("the action is disabled while busy and a missing comment is labelled", () => {
+    renderItem({ busy: true, review: { ...review, comment: null } });
     expect(screen.getByRole("button", { name: "Hide" })).toBeDisabled();
     expect(screen.getByText("No written review")).toBeInTheDocument();
-});
-
-test("shows the course title and learner name when the API sends them", () => {
-    renderItem({ review: { ...review, courseTitle: "Java Basics", learnerName: "Liam Lopez" } });
-    expect(screen.getByRole("link", { name: "Java Basics" })).toHaveAttribute("href", "/courses/1/reviews");
-    expect(screen.getByText(/Liam Lopez/)).toBeInTheDocument();
-    expect(screen.queryByText(/Learner 7/)).not.toBeInTheDocument();
 });

@@ -206,6 +206,46 @@ class ReviewControllerTest {
     }
 
     @Test
+    void adminReviewListDefaultsToEveryStatusNewestFirst() throws Exception {
+        Review review = new Review(enrollmentId, courseId, learnerId, 2, "Meh");
+        when(reviewService.getReviewsForModeration(eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(review), PageRequest.of(0, 20), 1));
+
+        mvc.perform(get("/api/v1/admin/reviews").principal(caller(UUID.randomUUID(), "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(review.getId().toString()))
+                .andExpect(jsonPath("$.content[0].moderationStatus").value("VISIBLE"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewService).getReviewsForModeration(eq(null), pageable.capture());
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(20);
+        assertThat(pageable.getValue().getSort().getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void adminReviewListFiltersByStatus() throws Exception {
+        when(reviewService.getReviewsForModeration(eq(ReviewModerationStatus.HIDDEN), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        mvc.perform(get("/api/v1/admin/reviews").param("status", "HIDDEN").param("page", "1").param("size", "5")
+                        .principal(caller(UUID.randomUUID(), "ADMIN")))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(reviewService).getReviewsForModeration(eq(ReviewModerationStatus.HIDDEN), pageable.capture());
+        assertThat(pageable.getValue().getPageNumber()).isEqualTo(1);
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(5);
+    }
+
+    @Test
+    void adminReviewListWithAnUnknownStatusIs400() throws Exception {
+        mvc.perform(get("/api/v1/admin/reviews").param("status", "WAITING").principal(caller(UUID.randomUUID(), "ADMIN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+    }
+
+    @Test
     void adminCanModerateAReview() throws Exception {
         UUID admin = UUID.randomUUID();
         Review review = new Review(enrollmentId, courseId, learnerId, 1, "Spam");

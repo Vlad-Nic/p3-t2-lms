@@ -18,6 +18,8 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     Page<Review> findAllByCourseIdAndModerationStatus(UUID courseId, ReviewModerationStatus status, Pageable pageable);
 
+    Page<Review> findAllByModerationStatus(ReviewModerationStatus status, Pageable pageable);
+
     long countByCourseIdAndModerationStatus(UUID courseId, ReviewModerationStatus status);
 
     @Query("select avg(r.rating) from Review r where r.courseId = :courseId and r.moderationStatus = :status")
