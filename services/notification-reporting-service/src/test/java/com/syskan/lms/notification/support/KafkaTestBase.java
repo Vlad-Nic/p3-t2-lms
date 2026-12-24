@@ -14,8 +14,9 @@ import org.testcontainers.utility.DockerImageName;
 
 public abstract class KafkaTestBase extends MySqlTestBase {
 
-    protected static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("apache/kafka-native:4.0.0"))
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+    protected static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("apache/kafka:4.0.0"))
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(3);
 
     static {
         KAFKA.start();
