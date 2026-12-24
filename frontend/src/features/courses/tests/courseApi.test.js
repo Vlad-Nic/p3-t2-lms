@@ -5,7 +5,10 @@ import { saveSession, clearSession } from "../../identity/services/session.js";
 // Fake HTTP responses exist only in tests, never as production fallback data.
 const course = { id: 101, title: "Java Basics", description: "Java fundamentals." };
 const category = { id: 3, name: "Programming" };
-const page = (items) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0 });
+// What the server sends: the list is called "content".
+const page = (content) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: content.length ? 1 : 0 });
+// What courseApi gives the pages: the same list, called "items".
+const asItems = ({ content, ...rest }) => ({ items: content, ...rest });
 function response(body, status = 200) {
     return { ok: status >= 200 && status < 300, status, json: jest.fn().mockResolvedValue(body) };
 }
@@ -32,13 +35,13 @@ test("reads a selected course through the shared client with the bearer token an
 test("encodes search filters and preserves the catalogue array contract", async () => {
     const { api, fetchImpl } = setup(response(page([course])));
     await expect(api.searchCourses({ query: " Java & React ", categoryId: "3" })).resolves.toEqual([course]);
-    expect(fetchImpl.mock.calls[0][0]).toBe("/api/v1/courses?query=Java+%26+React&categoryId=3&page=0&size=20");
+    expect(fetchImpl.mock.calls[0][0]).toBe("/api/v1/courses?q=Java+%26+React&categoryId=3&page=0&size=20");
 });
 
 test("makes pagination totals available through a separate full-page method", async () => {
     const result = page([course]);
     const { api } = setup(response(result));
-    await expect(api.searchCoursesPage()).resolves.toEqual(result);
+    await expect(api.searchCoursesPage()).resolves.toEqual(asItems(result));
 });
 
 test("returns an empty page as a real empty list", async () => {
@@ -48,7 +51,7 @@ test("returns an empty page as a real empty list", async () => {
 
 test("returns category pagination without pretending the first page is every category", async () => {
     const { api } = setup(response(page([category])));
-    await expect(api.listCategories()).resolves.toEqual(page([category]));
+    await expect(api.listCategories()).resolves.toEqual(asItems(page([category])));
 });
 
 test.each([
@@ -148,8 +151,8 @@ test.each([{}, { ...category, id: 4 }])("rejects malformed or mismatched categor
 
 test.each([
     { ...page([course]), totalPages: 8 },
-    { ...page([course]), items: {} },
-    { ...page([course]), items: [null] },
+    { ...page([course]), content: {} },
+    { ...page([course]), content: [null] },
     { ...page([course]), page: 1 },
     { ...page([course]), totalElements: 2 },
 ])("rejects inconsistent page data", async (body) => {

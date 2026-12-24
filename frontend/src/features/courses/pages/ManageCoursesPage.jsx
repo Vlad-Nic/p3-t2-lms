@@ -100,7 +100,7 @@ export default function ManageCoursesPage({
                                 <tr key={course.id}>
                                     <td>{course.title}</td>
                                     <td>{course.category?.name ?? "None"}</td>
-                                    <td>{course.trainer?.displayName ?? "Not assigned"}</td>
+                                    <td>{course.trainer?.displayName ?? course.trainerId ?? "Not assigned"}</td>
                                     <td>{course.status}</td>
                                     <td>
                                         {/* Flex goes on an inner div: a flex <td> stops behaving like a table cell (row lines and background break). */}
