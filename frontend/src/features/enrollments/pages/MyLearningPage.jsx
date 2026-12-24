@@ -13,7 +13,8 @@ import LoadingState from "../components/molecules/LoadingState.jsx";
 import EmptyState from "../components/molecules/EmptyState.jsx";
 
 import { enrollmentService } from "../services/enrollmentService.js";
-import { loadEnrollmentCourses } from "../services/enrollmentCourseService.js";
+import { courseDiscoveryApi } from "../services/courseDiscoveryApi.js";
+import { loadEnrollmentCourses, mapCourseMetadata } from "../services/enrollmentCourseService.js";
 import { USE_MOCK_API } from "../../../config/apiConfig.js";
 
 import "../styles/m4-base.css";
@@ -41,6 +42,32 @@ export default function MyLearningPage() {
     const [message, setMessage] = useState("");
 
     const navigate = useNavigate();
+    const [browse, setBrowse] = useState(false);
+    const [catalogueBusy, setCatalogueBusy] = useState(false);
+    const pendingIds = enrollments.filter(e => e.status === "PENDING").map(e => e.id).join(",");
+    useEffect(() => {
+        if (USE_MOCK_API || !pendingIds) return;
+        let active = true, timer;
+        async function poll() {
+            try {
+                const updates = await Promise.all(pendingIds.split(",").map(id => enrollmentService.getEnrollment(id)));
+                if (active) setEnrollments(previous => previous.map(e => updates.find(u => u.id === e.id) ?? e));
+            } catch { /* Retry while the request remains pending. */ }
+            if (active) timer = setTimeout(poll, 2000);
+        }
+        timer = setTimeout(poll, 2000);
+        return () => { active = false; clearTimeout(timer); };
+    }, [pendingIds]);
+
+    async function browseCourses() {
+        setCatalogueBusy(true); setError("");
+        try {
+            const data = await courseDiscoveryApi.getPublishedCourses();
+            setCourses(previous => [...previous, ...data.filter(c => !previous.some(p => p.id === c.id)).map(c => mapCourseMetadata(c, c.id))]);
+            setBrowse(true);
+        } catch (err) { setError(getErrorMessage(err, "Unable to load courses.")); }
+        finally { setCatalogueBusy(false); }
+    }
 
     async function loadEnrollments() {
         setLoading(true);
@@ -119,7 +146,7 @@ export default function MyLearningPage() {
 
             setError("");
             setMessage(
-                "Successfully enrolled in the course."
+                enrollment.status === "PENDING" ? "Enrollment requested. Waiting for confirmation." : enrollment.status === "REJECTED" ? "Enrollment rejected." : "Successfully enrolled in the course."
             );
         } catch (err) {
             setMessage("");
@@ -200,7 +227,7 @@ export default function MyLearningPage() {
         )
     );
 
-    const availableCourses = USE_MOCK_API
+    const availableCourses = USE_MOCK_API || browse
         ? courses.filter(course =>
             !enrollments.some(
                 enrollment =>
@@ -210,7 +237,7 @@ export default function MyLearningPage() {
         : [];
 
     const activeCount = enrollments.filter(
-        enrollment => enrollment.status === "ACTIVE"
+        enrollment => ["ACTIVE", "CONFIRMED"].includes(enrollment.status)
     ).length;
 
     const completedCount = enrollments.filter(
@@ -224,15 +251,10 @@ export default function MyLearningPage() {
             <EnrollmentCard
                 key={course.id}
                 course={course}
-                enrollment={enrollments.find(
-                    enrollment =>
-                        enrollment.courseId === course.id
-                )}
+                enrollment={enrollments.filter(e => e.courseId === course.id).sort((a, b) => Number(["ACTIVE", "CONFIRMED", "PENDING", "COMPLETED"].includes(b.status)) - Number(["ACTIVE", "CONFIRMED", "PENDING", "COMPLETED"].includes(a.status)) || new Date(b.enrolledAt) - new Date(a.enrolledAt))[0]}
                 busy={busyCourseIds.has(course.id)}
                 onEnroll={handleEnroll}
-                onCancel={enrollmentId =>
-                    handleCancel(enrollmentId, course.id)
-                }
+                onCancel={USE_MOCK_API ? enrollmentId => handleCancel(enrollmentId, course.id) : undefined}
                 onContinueLearning={handleContinueLearning}
                 onViewAssessments={handleViewAssessments}
                 onLeaveReview={handleLeaveReview}
@@ -325,6 +347,7 @@ export default function MyLearningPage() {
                     <section className="m4-learning-section">
                         <div className="m4-learning-section-heading">
                             <h2>Your courses</h2>
+                            {!USE_MOCK_API && <Button className="m4-button-secondary" disabled={catalogueBusy} onClick={browseCourses}>{catalogueBusy ? "Loading courses..." : "Browse published courses"}</Button>}
                             {!USE_MOCK_API && (
                                 <Button
                                     className="m4-button-secondary"
