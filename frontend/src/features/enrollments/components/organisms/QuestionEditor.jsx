@@ -4,12 +4,14 @@ import Button from "../../../../components/atoms/Button.jsx";
 
 const initialOptions = () => Array.from({ length: 4 }, (_, id) => ({ id, text: "" }));
 
-export default function QuestionEditor({ onSave, busy }) {
+export default function QuestionEditor({ onSave, busy, enableMultiple = false }) {
     const radioName = useId();
     const [questionText, setQuestionText] = useState("");
     const [points, setPoints] = useState(10);
     const [options, setOptions] = useState(initialOptions);
     const [correctId, setCorrectId] = useState(0);
+    const [multiple, setMultiple] = useState(false);
+    const [correctIds, setCorrectIds] = useState([]);
     const nextId = useRef(4);
 
     function updateOption(id, value) {
@@ -30,6 +32,7 @@ export default function QuestionEditor({ onSave, busy }) {
         if (busy || options.length <= 2) return;
         setOptions(previous => previous.filter(option => option.id !== id));
         if (correctId === id) setCorrectId(null);
+        setCorrectIds(previous => previous.filter(value => value !== id));
     }
 
     async function handleSubmit(event) {
@@ -39,9 +42,10 @@ export default function QuestionEditor({ onSave, busy }) {
         const saved = await onSave({
             questionText: questionText.trim(),
             points: Number(points),
+            ...(enableMultiple ? { type: multiple ? "MULTI_CHOICE" : "SINGLE_CHOICE" } : {}),
             options: options.map((option, index) => ({
                 optionText: option.text.trim(),
-                correct: option.id === correctId,
+                correct: multiple ? correctIds.includes(option.id) : option.id === correctId,
                 displayOrder: index + 1
             }))
         });
@@ -52,6 +56,8 @@ export default function QuestionEditor({ onSave, busy }) {
             setOptions(initialOptions());
             nextId.current = 4;
             setCorrectId(0);
+            setCorrectIds([]);
+            setMultiple(false);
         }
     }
 
@@ -61,7 +67,7 @@ export default function QuestionEditor({ onSave, busy }) {
         Number(points) > 0 &&
         Number(points) <= 2147483647 &&
         options.length >= 2 &&
-        options.some(option => option.id === correctId) &&
+        (multiple ? correctIds.length >= 2 : options.some(option => option.id === correctId)) &&
         options.every(option => option.text.trim() !== "");
 
     return (
@@ -102,9 +108,10 @@ export default function QuestionEditor({ onSave, busy }) {
 
             <fieldset disabled={busy}>
                 <legend>Answer options</legend>
+                {enableMultiple && <label>Question type<select value={multiple ? "MULTI_CHOICE" : "SINGLE_CHOICE"} onChange={event => { setMultiple(event.target.value === "MULTI_CHOICE"); setCorrectIds([]); }}><option value="SINGLE_CHOICE">Single choice</option><option value="MULTI_CHOICE">Multiple choice</option></select></label>}
 
                 <p className="m4-page-description">
-                    Select the radio button beside the correct answer.
+                    {multiple ? "Select all correct answers (at least two)." : "Select the radio button beside the correct answer."}
                 </p>
 
                 {options.map((option, index) => (
@@ -113,11 +120,11 @@ export default function QuestionEditor({ onSave, busy }) {
                         key={option.id}
                     >
                         <input
-                            type="radio"
+                            type={multiple ? "checkbox" : "radio"}
                             name={radioName}
                             aria-label={`Option ${index + 1} is correct`}
-                            checked={correctId === option.id}
-                            onChange={() => setCorrectId(option.id)}
+                            checked={multiple ? correctIds.includes(option.id) : correctId === option.id}
+                            onChange={() => multiple ? setCorrectIds(previous => previous.includes(option.id) ? previous.filter(id => id !== option.id) : [...previous, option.id]) : setCorrectId(option.id)}
                         />
 
                         <input
@@ -155,7 +162,7 @@ export default function QuestionEditor({ onSave, busy }) {
                     </svg>
                     Add option field
                 </Button>
-                {correctId === null && (
+                {!multiple && correctId === null && (
                     <p className="m4-page-description" role="status">Select a correct answer before saving.</p>
                 )}
             </fieldset>

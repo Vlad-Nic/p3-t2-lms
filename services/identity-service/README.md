@@ -48,7 +48,7 @@ Never commit the `.pem` file.
 | Method | Path | Auth | Result |
 |--------|------|------|--------|
 | POST | `/api/v1/auth/register` | public | 201 user (always LEARNER); 409 `EMAIL_TAKEN`; 400 `VALIDATION_FAILED` |
-| POST | `/api/v1/auth/login` | public | 200 `{accessToken, tokenType, expiresIn}`; 401 `INVALID_CREDENTIALS`; 423 `ACCOUNT_LOCKED`; 403 `ACCOUNT_INACTIVE` |
+| POST | `/api/v1/auth/login` | public | 200 `{accessToken, tokenType, expiresIn, user}` (user = same fields as `/users/me`); 401 `INVALID_CREDENTIALS`; 423 `ACCOUNT_LOCKED`; 403 `ACCOUNT_INACTIVE` |
 | GET | `/api/v1/users/me` | Bearer token | 200 own user; 401 no/bad token; 404 `USER_NOT_FOUND` |
 | GET | `/.well-known/jwks.json` | public | Public signing key(s) for the gateway and services |
 

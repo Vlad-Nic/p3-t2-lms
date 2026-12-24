@@ -69,3 +69,32 @@ docker compose down -v
 - The gateway removes any `X-User-Id` / `X-User-Roles` sent by the client and sets them from the
   token. The `Authorization` header is passed on unchanged, so services can check the JWT too.
 - Route table: `services/api-gateway/src/main/resources/application.yml`.
+
+### Explicit Kafka topic provisioning (local Compose)
+
+`kafka-init` runs once after the broker is healthy; business services wait
+for successful completion. Broker-side auto-creation is disabled. The
+initializer explicitly creates all eight design MSG-001 source topics plus
+the five implemented split content topics and each matching `.DLT` (26
+topics, three partitions, replication factor one). M3's existing NewTopic
+beans request one partition; they cannot shrink the already-provisioned
+three-partition topics. Align those defaults separately with its owner.
+
+For an already-running local stack, stop API traffic and consumers first:
+```powershell
+docker compose stop
+docker compose up -d --wait kafka
+docker compose run --rm kafka-init
+docker compose up --build -d
+docker compose logs kafka-init
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --describe
+```
+
+For a fresh setup, `docker compose up --build -d` is sufficient.
+An exited kafka-init container with code 0 is expected.
+On existing local volumes the script increases undersized topics to three
+partitions without deleting records. Increasing partitions may change key-to-
+partition assignment and ordering for existing data; do this on idle local
+demo data, not a live production cluster. Oversized topics or incompatible
+replication factors fail explicitly; no topics or volumes are deleted.
+A failed initializer prevents the dependent services starting; inspect logs.

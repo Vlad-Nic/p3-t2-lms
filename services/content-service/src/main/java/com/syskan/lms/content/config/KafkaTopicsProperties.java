@@ -10,6 +10,7 @@ public class KafkaTopicsProperties {
     private String progressUpdated;
     private String lessonCompleted;
     private String courseCompleted;
+    private String courseEvents;
 
     public String getModuleCreated() {
         return moduleCreated;
@@ -49,5 +50,13 @@ public class KafkaTopicsProperties {
 
     public void setCourseCompleted(String courseCompleted) {
         this.courseCompleted = courseCompleted;
+    }
+
+    public String getCourseEvents() {
+        return courseEvents;
+    }
+
+    public void setCourseEvents(String courseEvents) {
+        this.courseEvents = courseEvents;
     }
 }
