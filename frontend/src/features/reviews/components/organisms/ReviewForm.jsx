@@ -26,7 +26,7 @@ function messageFor(error) {
 
 export default function ReviewForm({ enrollmentId, submitReview = createReview, onSubmitted }) {
     const [rating, setRating] = useState(null);
-    const [content, setContent] = useState("");
+    const [comment, setComment] = useState("");
     const [status, setStatus] = useState({ state: "idle", message: "" });
 
     async function handleSubmit(event) {
@@ -38,11 +38,11 @@ export default function ReviewForm({ enrollmentId, submitReview = createReview, 
 
         setStatus({ state: "submitting", message: "" });
         try {
-            const trimmed = content.trim();
-            const review = await submitReview(enrollmentId, { rating, content: trimmed === "" ? null : trimmed });
+            const trimmed = comment.trim();
+            const review = await submitReview(enrollmentId, { rating, comment: trimmed === "" ? null : trimmed });
             setStatus({
                 state: "submitted",
-                message: "Thanks! Your review will appear once an admin approves it.",
+                message: "Thanks! Your review is posted.",
             });
             onSubmitted?.(review);
         } catch (error) {
@@ -64,13 +64,13 @@ export default function ReviewForm({ enrollmentId, submitReview = createReview, 
             <textarea
                 id="review-content"
                 className="m5-textarea"
-                value={content}
+                value={comment}
                 maxLength={MAX_LENGTH}
                 rows={4}
                 disabled={submitting}
-                onChange={(event) => setContent(event.target.value)}
+                onChange={(event) => setComment(event.target.value)}
             />
-            <small className="m5-counter">{content.length}/{MAX_LENGTH}</small>
+            <small className="m5-counter">{comment.length}/{MAX_LENGTH}</small>
 
             {status.state === "error" && (
                 <p role="alert" className="m4-feedback-message m4-feedback-message--error">{status.message}</p>
