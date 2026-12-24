@@ -10,6 +10,11 @@ import {
 import MyLearningPage from "../pages/MyLearningPage.jsx";
 import { enrollmentService } from "../services/enrollmentService.js";
 import { assessmentService } from "../services/assessmentService.js";
+import { courseDiscoveryApi } from "../services/courseDiscoveryApi.js";
+
+jest.mock("../services/courseDiscoveryApi.js", () => ({
+    courseDiscoveryApi: { getPublishedCourses: jest.fn() },
+}));
 
 jest.mock("../services/assessmentService.js", () => ({
     assessmentService: { getMyAttempts: jest.fn(), getAttemptDetails: jest.fn() },
@@ -155,23 +160,46 @@ describe("MyLearningPage", () => {
     }
 
     describe("live catalogue navigation", () => {
-        test("links an empty My Learning page to the M2 catalogue without loading a second catalogue", async () => {
+        test("links an empty My Learning page to the M2 catalogue without automatically loading a second catalogue", async () => {
             require("../../../config/apiConfig.js").USE_MOCK_API = false;
             await renderLoadedPage();
-            expect(screen.queryByRole("button", { name: "Browse published courses" })).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Browse published courses" })).toBeInTheDocument();
             expect(screen.queryByRole("heading", { name: "Explore courses" })).not.toBeInTheDocument();
             fireEvent.click(screen.getByRole("button", { name: "Explore course catalogue" }));
             expect(navigate).toHaveBeenCalledWith("/courses");
+            expect(courseDiscoveryApi.getPublishedCourses).not.toHaveBeenCalled();
             expect(searchCoursesPage).not.toHaveBeenCalled();
         });
 
-        test("keeps live My Learning limited to enrolled courses", async () => {
+        test("keeps live My Learning limited to enrolled courses until browsing is requested", async () => {
             require("../../../config/apiConfig.js").USE_MOCK_API = false;
             await renderLoadedPage([activeEnrollment]);
             expect(screen.getByRole("heading", { name: "Course #101" })).toBeInTheDocument();
-            expect(screen.queryByRole("button", { name: "Browse published courses" })).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Browse published courses" })).toBeInTheDocument();
+            expect(screen.queryByRole("heading", { name: "Explore courses" })).not.toBeInTheDocument();
             expect(screen.queryByRole("button", { name: "Enroll now" })).not.toBeInTheDocument();
+            expect(courseDiscoveryApi.getPublishedCourses).not.toHaveBeenCalled();
             expect(searchCoursesPage).not.toHaveBeenCalled();
+        });
+
+        test("loads the live published catalogue on demand and excludes enrolled courses from discovery", async () => {
+            require("../../../config/apiConfig.js").USE_MOCK_API = false;
+            courseDiscoveryApi.getPublishedCourses.mockResolvedValue([
+                { id: 101, title: "Already enrolled", description: "An enrolled course." },
+                { id: 103, title: "Published course", description: "A new course." },
+            ]);
+            await renderLoadedPage([activeEnrollment]);
+
+            expect(courseDiscoveryApi.getPublishedCourses).not.toHaveBeenCalled();
+            fireEvent.click(screen.getByRole("button", { name: "Browse published courses" }));
+
+            expect(await screen.findByRole("heading", { name: "Published course" })).toBeInTheDocument();
+            expect(screen.getByRole("heading", { name: "Explore courses" })).toBeInTheDocument();
+            expect(screen.getByRole("heading", { name: "Course #101" })).toBeInTheDocument();
+            expect(screen.queryByRole("heading", { name: "Already enrolled" })).not.toBeInTheDocument();
+            expect(screen.getAllByRole("button", { name: "Enroll now" })).toHaveLength(1);
+            expect(getCourseCard("Published course").getByRole("button", { name: "Enroll now" })).toBeEnabled();
+            expect(courseDiscoveryApi.getPublishedCourses).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -1437,76 +1465,13 @@ describe("MyLearningPage", () => {
             );
         });
 
-        test("removes cancelled courses from the real API course list", async () => {
-            require("../../../config/apiConfig.js")
-                .USE_MOCK_API = false;
-
+        test("live mode does not offer the unsupported cancellation endpoint", async () => {
+            require("../../../config/apiConfig.js").USE_MOCK_API = false;
             getCourse.mockResolvedValue(javaCourse);
-
             await renderLoadedPage([activeEnrollment]);
-
-            fireEvent.click(
-                getCourseCard("Introduction to Java")
-                    .getByRole("button", {
-                        name: "Unenroll",
-                    })
-            );
-
-            await screen.findByText(
-                "Enrollment cancelled successfully."
-            );
-
-            expect(
-                screen.queryByRole("heading", {
-                    name: "Introduction to Java",
-                })
-            ).not.toBeInTheDocument();
-
-            expect(
-                screen.queryByRole("heading", {
-                    name: "Explore courses",
-                })
-            ).not.toBeInTheDocument();
-
-            expectMetric("Enrolled courses", 0);
-
-            expect(getCourse).toHaveBeenCalledTimes(1);
-        });
-
-        test("preserves real course metadata after cancellation fails", async () => {
-            require("../../../config/apiConfig.js")
-                .USE_MOCK_API = false;
-
-            getCourse.mockResolvedValue(javaCourse);
-
-            enrollmentService.cancelEnrollment
-                .mockRejectedValue(
-                    new Error("Cancellation failed.")
-                );
-
-            await renderLoadedPage([activeEnrollment]);
-
-            fireEvent.click(
-                getCourseCard("Introduction to Java")
-                    .getByRole("button", {
-                        name: "Unenroll",
-                    })
-            );
-
-            expect(
-                await screen.findByRole("alert")
-            ).toHaveTextContent("Cancellation failed.");
-
-            expect(
-                getCourseCard("Introduction to Java")
-                    .getByRole("button", {
-                        name: "Unenroll",
-                    })
-            ).toBeEnabled();
-
+            expect(screen.queryByRole("button", {name:"Unenroll"})).not.toBeInTheDocument();
             expectMetric("Enrolled courses", 1);
-
-            expect(getCourse).toHaveBeenCalledTimes(1);
+            expect(enrollmentService.cancelEnrollment).not.toHaveBeenCalled();
         });
 
         test("does not reload mock catalogue metadata after enrollment", async () => {

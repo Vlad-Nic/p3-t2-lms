@@ -15,16 +15,24 @@ export default function AssessmentAttempt({
     const questions = detail.questions;
     const question = questions[questionIndex];
 
-    const answeredCount = Object.keys(answers).length;
+    const isAnswered = id => Array.isArray(answers[id]) ? answers[id].length > 0 : answers[id] !== undefined;
+    const answeredCount = questions.filter(q => isAnswered(q.id)).length;
     const allAnswered = answeredCount === questions.length;
 
     if (!question) return <p>No questions available.</p>;
+
+    const multiple = question.type === "MULTI_CHOICE";
+    const selected = id => multiple ? (answers[question.id] ?? []).includes(id) : answers[question.id] === id;
 
     function selectAnswer(optionId) {
         if (busy) return;
         setAnswers(previous => ({
             ...previous,
-            [question.id]: optionId
+            [question.id]: multiple
+                ? (previous[question.id] ?? []).includes(optionId)
+                    ? previous[question.id].filter(id => id !== optionId)
+                    : [...(previous[question.id] ?? []), optionId]
+                : optionId
         }));
     }
 
@@ -35,7 +43,7 @@ export default function AssessmentAttempt({
 
         const submission = questions.map(q => ({
             questionId: q.id,
-            selectedOptionId: answers[q.id]
+            ...(q.type === "MULTI_CHOICE" ? { selectedOptionIds: answers[q.id] } : { selectedOptionId: answers[q.id] })
         }));
 
         onSubmit(submission);
@@ -64,7 +72,7 @@ export default function AssessmentAttempt({
                         disabled={busy}
                         className={
                             "m4-question-number" +
-                            (answers[q.id] !== undefined
+                            (isAnswered(q.id)
                                 ? " m4-question-answered" : "") +
                             (index === questionIndex
                                 ? " m4-question-current" : "")
@@ -88,6 +96,7 @@ export default function AssessmentAttempt({
 
                 <fieldset disabled={busy}>
                     <legend>{question.questionText}</legend>
+                    {multiple && <p>Select all correct answers.</p>}
 
                     <div className="m4-option-list">
                         {question.options.map(option => (
@@ -95,15 +104,15 @@ export default function AssessmentAttempt({
                                 key={option.id}
                                 className={
                                     "m4-answer-option" +
-                                    (answers[question.id] === option.id
+                                    (selected(option.id)
                                         ? " m4-answer-selected" : "")
                                 }
                             >
                                 <input
-                                    type="radio"
+                                    type={multiple ? "checkbox" : "radio"}
                                     name={`question-${question.id}`}
                                     checked={
-                                        answers[question.id] === option.id
+                                        selected(option.id)
                                     }
                                     onChange={() =>
                                         selectAnswer(option.id)

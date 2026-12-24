@@ -5,6 +5,7 @@ import StatusBadge from "../atoms/StatusBadge.jsx";
 import FeedbackMessage from "../molecules/FeedbackMessage.jsx";
 import LoadingState from "../molecules/LoadingState.jsx";
 import AssessmentResult from "./AssessmentResult.jsx";
+import { resultView } from "../../services/assessmentApi.js";
 import { assessmentService } from "../../services/assessmentService.js";
 
 export default function TrainerResults({ detail, busy: parentBusy }) {
@@ -22,7 +23,10 @@ export default function TrainerResults({ detail, busy: parentBusy }) {
     }
     async function view(id) {
         setBusy(true); setError("");
-        try { setResult(await assessmentService.getResultDetails(id)); }
+        try {
+            const attempt = attempts.find(a => a.id === id);
+            setResult(Array.isArray(attempt?.answers) ? resultView(attempt) : await assessmentService.getResultDetails(id));
+        }
         catch (err) { setError(err?.message || "Unable to load result details."); }
         finally { setBusy(false); }
     }

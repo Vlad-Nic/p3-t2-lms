@@ -1,4 +1,7 @@
 const STATUS_CONFIG = new Map([
+    ["CONFIRMED", { label: "Confirmed", variant: "success" }],
+    ["PENDING", { label: "Pending", variant: "neutral" }],
+    ["REJECTED", { label: "Rejected", variant: "danger" }],
     ["ACTIVE", {
         label: "Enrolled",
         variant: "success",

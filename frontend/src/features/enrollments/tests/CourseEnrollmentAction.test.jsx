@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import CourseEnrollmentAction from "../components/organisms/CourseEnrollmentAction.jsx";
 import { enrollmentService } from "../services/enrollmentService.js";
 
-jest.mock("../services/enrollmentService.js", () => ({ enrollmentService: { getEnrollments: jest.fn(), enroll: jest.fn() } }));
+jest.mock("../services/enrollmentService.js", () => ({ enrollmentService: { getEnrollments: jest.fn(), enroll: jest.fn(), getEnrollment: jest.fn() } }));
 const enrollment = { id: 25, courseId: 101, learnerId: 10, status: "ACTIVE" };
 function open() { return render(<MemoryRouter><CourseEnrollmentAction courseId="101" learnerId={10} /></MemoryRouter>); }
 let confirmSpy;
@@ -49,4 +49,17 @@ test.each(["resolve", "reject"])("ignores pending enrollment status request afte
     unmount();
     await act(async () => { if (outcome === "resolve") resolve([enrollment]); else reject(new Error("Offline")); });
     expect(enrollmentService.enroll).not.toHaveBeenCalled();
+});
+
+test("polls UUID enrollment until confirmed", async () => {
+ const courseId="21000000-0000-4000-8000-000000000001";
+ const record={id:"11111111-1111-4111-8111-111111111111",courseId,learnerId:10,status:"PENDING"};
+ enrollmentService.enroll.mockResolvedValue(record);
+ enrollmentService.getEnrollment.mockResolvedValue({...record,status:"CONFIRMED"});
+ render(<MemoryRouter><CourseEnrollmentAction courseId={courseId} learnerId={10}/></MemoryRouter>);
+ fireEvent.click(await screen.findByRole("button",{name:"Enroll now"}));
+ expect(await screen.findByText(/Enrollment pending/)).toBeInTheDocument();
+ expect(await screen.findByText("Successfully enrolled in the course.",{},{timeout:3000})).toBeInTheDocument();
+ expect(enrollmentService.enroll).toHaveBeenCalledWith(courseId);
+ expect(enrollmentService.getEnrollment).toHaveBeenCalledWith(record.id);
 });

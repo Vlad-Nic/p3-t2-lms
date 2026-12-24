@@ -125,3 +125,14 @@ test("renders persisted answer metadata without fetching current questions", () 
     expect(screen.queryByText("Attempt ID")).not.toBeInTheDocument();
     expect(screen.queryByText("#51", { exact: true })).not.toBeInTheDocument();
 });
+
+test("multi-choice selections are submitted together and can be deselected", () => {
+    const submit = jest.fn();
+    render(<AssessmentAttempt detail={{ assessment, questions: [{ ...detail.questions[0], type: "MULTI_CHOICE" }] }} onSubmit={submit} />);
+    fireEvent.click(screen.getByRole("checkbox", {name:"Alpha"}));
+    fireEvent.click(screen.getByRole("checkbox", {name:"Beta"}));
+    fireEvent.click(screen.getByRole("checkbox", {name:"Alpha"}));
+    fireEvent.click(screen.getByRole("checkbox", {name:"Alpha"}));
+    click("Submit assessment");
+    expect(submit).toHaveBeenCalledWith([{questionId:11,selectedOptionIds:[22,21]}]);
+});
