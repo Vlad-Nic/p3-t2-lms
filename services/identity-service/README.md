@@ -49,7 +49,10 @@ Never commit the `.pem` file.
 |--------|------|------|--------|
 | POST | `/api/v1/auth/register` | public | 201 user (always LEARNER); 409 `EMAIL_TAKEN`; 400 `VALIDATION_FAILED` |
 | POST | `/api/v1/auth/login` | public | 200 `{accessToken, tokenType, expiresIn, user}` (user = same fields as `/users/me`); 401 `INVALID_CREDENTIALS`; 423 `ACCOUNT_LOCKED`; 403 `ACCOUNT_INACTIVE` |
-| GET | `/api/v1/users/me` | Bearer token | 200 own user; 401 no/bad token; 404 `USER_NOT_FOUND` |
+| GET | `/api/v1/users/me` | Bearer token | 200 own user (includes `active`); 401 no/bad token; 404 `USER_NOT_FOUND` |
+| GET | `/api/v1/admin/users?search=&page=0&size=20` | ADMIN | 200 `{items, page, size, totalItems, totalPages}`; search matches email, first or last name; size capped at 100 |
+| PATCH | `/api/v1/admin/users/{id}/status` | ADMIN | body `{active}`; 200 user; 409 `CANNOT_DEACTIVATE_SELF`; 404 `USER_NOT_FOUND` |
+| PUT | `/api/v1/admin/users/{id}/roles` | ADMIN | body `{roles: [...]}`; 200 user; 400 `ROLES_REQUIRED`; 409 `CANNOT_REMOVE_OWN_ADMIN`; 404 `USER_NOT_FOUND` |
 | GET | `/.well-known/jwks.json` | public | Public signing key(s) for the gateway and services |
 
 Dev seed (local Docker only): with `DEV_SEED_ENABLED=true` and `DEV_SEED_PASSWORD` set, the
