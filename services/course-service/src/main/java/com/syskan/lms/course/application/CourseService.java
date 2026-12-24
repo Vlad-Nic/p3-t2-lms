@@ -96,6 +96,13 @@ public class CourseService {
         return matches.map(CourseResponse::from);
     }
 
+    // "My courses": a trainer gets their own, an admin gets all, drafts and archived included.
+    @Transactional(readOnly = true)
+    public Page<CourseResponse> manageable(CourseActor actor, Pageable page) {
+        Page<Course> matches = actor.admin() ? courses.findAll(page) : courses.findByTrainerId(actor.id(), page);
+        return matches.map(CourseResponse::from);
+    }
+
     public CourseResponse updateCourse(CourseActor actor, UUID id, UpdateCourseRequest request) {
         Course course = ownedCourse(actor, id);
         // Detect an already stale form. JPA also checks for concurrent writes at flush time.

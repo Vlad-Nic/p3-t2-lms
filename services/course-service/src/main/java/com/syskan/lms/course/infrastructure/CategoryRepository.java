@@ -12,4 +12,6 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
 
     // SELECT ... FROM categories WHERE name = ?
     Optional<Category> findByName(String name);
+
+    Optional<Category> findByNameIgnoreCase(String name);
 }
