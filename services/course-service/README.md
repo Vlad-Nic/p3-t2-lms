@@ -15,11 +15,20 @@ All endpoints require a valid RS256 bearer JWT issued by `identity-service` (ADR
 | Method & Path | Access | Behavior |
 | --- | --- | --- |
 | `GET /api/v1/courses` | `LEARNER`, `TRAINER`, `ADMIN` | Paged search over `PUBLISHED` courses (`q`, `categoryId`, `page`, `size`, `sort`). |
+| `GET /api/v1/courses/manage` | `TRAINER`, `ADMIN` | Paged list in every status (`page`, `size`). Trainers see their own courses, admins see all. |
 | `GET /api/v1/courses/{id}` | Authenticated | `PUBLISHED`: any reader. `DRAFT`/`ARCHIVED`: owning trainer or `ADMIN` only (others get `403`). Missing: `404`. |
 | `POST /api/v1/courses` | `TRAINER`, `ADMIN` | Creates a `DRAFT` course (`201 Created`). Trainers can only assign themselves; admins can assign any trainer. |
 | `PUT /api/v1/courses/{id}` | Owning `TRAINER`, `ADMIN` | Updates course details with optimistic locking (`version`); returns `409 CONCURRENT_UPDATE` on stale version. |
 | `PATCH /api/v1/courses/{id}/publish` | Owning `TRAINER`, `ADMIN` | Transitions `DRAFT` -> `PUBLISHED`, sets UTC `publishedAt`, and writes `CoursePublished` to `outbox`. |
 | `PATCH /api/v1/courses/{id}/archive` | Owning `TRAINER`, `ADMIN` | Transitions `PUBLISHED` -> `ARCHIVED` and writes `CourseArchived` to `outbox`. |
+
+## REST API (`/api/v1/categories`)
+
+| Method & Path | Access | Behavior |
+| --- | --- | --- |
+| `GET /api/v1/categories` | `LEARNER`, `TRAINER`, `ADMIN` | Paged list, A-Z (`page`, `size`). |
+| `POST /api/v1/categories` | `ADMIN` | Creates a category (`201`); duplicate name returns `409 CATEGORY_EXISTS`. |
+| `PUT /api/v1/categories/{id}` | `ADMIN` | Renames or edits it; `404 CATEGORY_NOT_FOUND`, `409 CATEGORY_EXISTS`. |
 
 ## Database & Seed Data (ADR 0001)
 - Engine: MySQL 8.4 (`course_db`), UUID primary keys as `CHAR(36)`, UTC `DATETIME(6)` timestamps, no cross-service foreign keys.

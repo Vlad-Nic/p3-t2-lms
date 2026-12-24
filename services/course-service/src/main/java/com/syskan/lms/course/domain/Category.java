@@ -25,6 +25,11 @@ public class Category extends BaseEntity {
         this.description = description;
     }
 
+    public void change(String name, String description) {
+        this.name = name;
+        this.description = description;
+    }
+
     public String getName() {
         return name;
     }
