@@ -71,6 +71,14 @@ function TrainerContentManagerPage() {
     setSuccessMessage("");
     setError("");
   };
+  
+  const normalizeCollection = (result) => {
+    if (Array.isArray(result)) return result;
+    if (Array.isArray(result?.content)) return result.content;
+    if (Array.isArray(result?.items)) return result.items;
+    if (Array.isArray(result?.data)) return result.data;
+    return [];
+  };
 
   const normalizeCourses = (result) => {
     if (Array.isArray(result)) return result;
