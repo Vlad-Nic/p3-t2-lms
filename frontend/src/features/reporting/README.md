@@ -14,7 +14,17 @@ The summary has this shape:
       "notificationsByType": { "ENROLLMENT_CONFIRMED": 52, "REVIEW_POSTED": 18 }
     }
 
-AdminDashboardPage shows three totals (sent, unread, read) and one card per
+The route also loads two platform totals, each with `size=1` so only the total
+is read:
+
+- Users: `totalItems` from `GET /api/v1/admin/users?page=0&size=1` (identity-service)
+- Courses: `totalElements` from `GET /api/v1/courses/manage?page=0&size=1` (course-service)
+
+If one of these fails or returns no valid total, only that card shows
+"Unavailable". The rest of the dashboard still loads. The dashboard as a whole
+fails only when the M6 summary fails.
+
+AdminDashboardPage shows the platform totals, three notification totals (sent, unread, read), and one card per
 notification type. A type missing from `notificationsByType` shows 0. Missing,
 negative, non-integer, or inconsistent counts (unread above sent) show the
 unavailable message instead of cards. Type labels come from

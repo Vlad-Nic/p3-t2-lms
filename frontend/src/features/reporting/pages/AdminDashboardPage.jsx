@@ -18,6 +18,10 @@ function isValidSummary(summary) {
     && Object.values(byType).every(isCount);
 }
 
+function platformTotal(value) {
+  return isCount(value) ? value : 'Unavailable';
+}
+
 export default function AdminDashboardPage({
   summary,
   isLoading = false,
@@ -32,7 +36,7 @@ export default function AdminDashboardPage({
     >
       <header className="m6-reporting__header">
         <h2>Admin dashboard</h2>
-        <p>Notifications the LMS has sent to learners and trainers.</p>
+        <p>Platform totals and the notifications the LMS has sent.</p>
       </header>
 
       {isLoading ? (
@@ -48,6 +52,13 @@ export default function AdminDashboardPage({
         </p>
       ) : (
         <>
+          <h3 className="m6-reporting__subheading m6-reporting__subheading--first">Platform</h3>
+          <div className="m6-reporting__metrics m6-reporting__metrics--platform">
+            <MetricCard label="Users" value={platformTotal(summary.totalUsers)} />
+            <MetricCard label="Courses" value={platformTotal(summary.totalCourses)} />
+          </div>
+
+          <h3 className="m6-reporting__subheading">Notifications</h3>
           <div className="m6-reporting__metrics">
             <MetricCard label="Notifications sent" value={summary.totalNotifications} />
             <MetricCard label="Unread" value={summary.unreadNotifications} />

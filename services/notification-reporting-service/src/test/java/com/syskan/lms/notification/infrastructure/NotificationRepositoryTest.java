@@ -66,6 +66,19 @@ class NotificationRepositoryTest extends MySqlTestBase {
     }
 
     @Test
+    void unreadCountIgnoresReadNotificationsAndOtherRecipients() {
+        for (int i = 0; i < 25; i++) {
+            notifications.saveAndFlush(newNotification(recipientId, NotificationType.ASSESSMENT_GRADED));
+        }
+        Notification read = notifications.saveAndFlush(newNotification(recipientId, NotificationType.ENROLLMENT_CONFIRMED));
+        read.markRead();
+        notifications.saveAndFlush(read);
+        notifications.saveAndFlush(newNotification(UUID.randomUUID(), NotificationType.REVIEW_POSTED));
+
+        assertThat(notifications.countByRecipientIdAndReadFalse(recipientId)).isEqualTo(25);
+    }
+
+    @Test
     void sameSourceEventCannotNotifyTheSameRecipientTwice() {
         Notification first = notifications.saveAndFlush(newNotification(recipientId, NotificationType.REVIEW_POSTED));
         Notification duplicate = new Notification(recipientId, NotificationType.REVIEW_POSTED, "Again", null,

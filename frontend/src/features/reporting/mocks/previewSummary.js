@@ -1,4 +1,6 @@
 export const previewSummary = Object.freeze({
+    totalUsers: 48,
+    totalCourses: 12,
     totalNotifications: 120,
     unreadNotifications: 34,
     notificationsByType: Object.freeze({

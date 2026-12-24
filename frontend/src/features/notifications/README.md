@@ -7,6 +7,13 @@ app starts and again each time the bell opens. The service returns a page
 (`{ content, page, size, totalElements, totalPages }`), newest first. A response
 that is not a page shows the load error instead of an empty list.
 
+The badge and the "N unread" line use `GET /api/v1/notifications/unread-count`,
+loaded together with the list, so they count every unread notification, not
+just the first 20. After a successful mark-as-read the count drops by one; a
+refresh that started before the save is corrected so the item isn't counted
+twice. If the count request fails, the badge falls back to counting the loaded
+page.
+
 Each notification has `id` (UUID), `type`, `title`, `body`, `read`, `readAt`
 and `createdAt`. NotificationItem shows the title, body and time.
 

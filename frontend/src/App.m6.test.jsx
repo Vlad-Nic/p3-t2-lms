@@ -15,8 +15,13 @@ beforeEach(() => {
   const responses = {
     '/enrollments': [],
     '/admin/reports/summary': { totalNotifications: 14, unreadNotifications: 4, notificationsByType: { ENROLLMENT_CONFIRMED: 9, REVIEW_POSTED: 5 } },
+    '/admin/users?page=0&size=1': { items: [], page: 0, size: 1, totalItems: 23, totalPages: 23 },
+    '/courses/manage?page=0&size=1': { content: [], page: 0, size: 1, totalElements: 7, totalPages: 7 },
   };
   jest.spyOn(apiClient, 'get').mockImplementation((path) => {
+    if (path === '/notifications/unread-count') {
+      return Promise.resolve({ unread: notifications.filter((item) => !item.read).length });
+    }
     if (path === '/notifications?page=0&size=20') {
       return Promise.resolve({ content: notifications, page: 0, size: 20, totalElements: notifications.length, totalPages: 1 });
     }
@@ -43,7 +48,7 @@ function signIn(roles) {
 
 function expectNoDashboardMetrics() {
   expect(screen.queryByRole('heading', { name: 'Admin dashboard' })).not.toBeInTheDocument();
-  for (const label of ['Notifications sent', 'Unread', 'Read']) {
+  for (const label of ['Users', 'Courses', 'Notifications sent', 'Unread', 'Read']) {
     expect(screen.queryByRole('region', { name: label })).not.toBeInTheDocument();
   }
 }
@@ -100,7 +105,7 @@ describe('M6 integration with the routed app', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
-    for (const [label, value] of [['Notifications sent', '14'], ['Unread', '4'], ['Read', '10'], ['New review on my course', '5']]) {
+    for (const [label, value] of [['Users', '23'], ['Courses', '7'], ['Notifications sent', '14'], ['Unread', '4'], ['Read', '10'], ['New review on my course', '5']]) {
       expect(within(await screen.findByRole('region', { name: label })).getByText(value)).toBeVisible();
     }
     expect(apiClient.get).toHaveBeenCalledWith('/admin/reports/summary');
