@@ -125,6 +125,21 @@
   font-weight: 700;
 }
 
+.m6-notifications__body {
+  margin: 2px 0 0;
+  color: #34504e;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.m6-notifications__time {
+  display: block;
+  margin-top: 4px;
+  color: #5c6b69;
+  font-size: 12px;
+}
+
 .m6-notifications__state {
   display: inline-block;
   margin-top: 4px;

@@ -37,6 +37,38 @@
   gap: 16px;
 }
 
+.m6-reporting__metrics:not(.m6-reporting__metrics--types) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.m6-reporting__metrics--types {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.m6-reporting__metrics--types .m6-reporting__metric-value {
+  font-size: 28px;
+}
+
+.m6-reporting__metrics.m6-reporting__metrics--platform {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.m6-reporting__metric-value--text {
+  color: #8a5a4e;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.m6-reporting__subheading--first {
+  margin-top: 0;
+}
+
+.m6-reporting__subheading {
+  margin: 28px 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
 .m6-reporting__metric {
   min-width: 0;
   padding: 22px;
@@ -80,7 +112,10 @@
 }
 
 @media (max-width: 800px) {
-  .m6-reporting__metrics {
+  .m6-reporting__metrics,
+  .m6-reporting__metrics:not(.m6-reporting__metrics--types),
+  .m6-reporting__metrics--types,
+  .m6-reporting__metrics.m6-reporting__metrics--platform {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -90,7 +125,10 @@
     padding: 16px;
   }
 
-  .m6-reporting__metrics {
+  .m6-reporting__metrics,
+  .m6-reporting__metrics:not(.m6-reporting__metrics--types),
+  .m6-reporting__metrics--types,
+  .m6-reporting__metrics.m6-reporting__metrics--platform {
     grid-template-columns: minmax(0, 1fr);
   }
 }

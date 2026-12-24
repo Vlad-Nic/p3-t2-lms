@@ -1,3 +1,8 @@
+function formatTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+}
+
 export default function NotificationItem({ notification, onMarkRead, isMarkingRead = false }) {
   return (
     <li
@@ -9,6 +14,16 @@ export default function NotificationItem({ notification, onMarkRead, isMarkingRe
         <p className="m6-notifications__title">
           {notification.title}
         </p>
+
+        {notification.body && (
+          <p className="m6-notifications__body">{notification.body}</p>
+        )}
+
+        {formatTime(notification.createdAt) && (
+          <time className="m6-notifications__time" dateTime={notification.createdAt}>
+            {formatTime(notification.createdAt)}
+          </time>
+        )}
 
         <span className="m6-notifications__state">
           {notification.read ? 'Read' : 'Unread'}

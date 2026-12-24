@@ -49,7 +49,8 @@ class CourseMessagingIntegrationTest extends MySqlTestBase {
     private static final String COURSE_EVENTS_TOPIC = "lms.course.events";
 
     private static final KafkaContainer KAFKA = new KafkaContainer(
-            DockerImageName.parse("apache/kafka-native:4.0.0"));
+            DockerImageName.parse("apache/kafka:4.0.0"))
+            .withStartupAttempts(3);
 
     static {
         KAFKA.start();

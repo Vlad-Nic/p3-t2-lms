@@ -51,6 +51,13 @@ class NotificationServiceTest {
     }
 
     @Test
+    void unreadCountComesFromTheRepositoryForThatRecipient() {
+        when(notifications.countByRecipientIdAndReadFalse(recipientId)).thenReturn(31L);
+
+        assertThat(service.unreadCount(recipientId).unread()).isEqualTo(31);
+    }
+
+    @Test
     void recipientCanMarkTheirNotificationRead() {
         Notification n = notification();
         when(notifications.findById(n.getId())).thenReturn(Optional.of(n));

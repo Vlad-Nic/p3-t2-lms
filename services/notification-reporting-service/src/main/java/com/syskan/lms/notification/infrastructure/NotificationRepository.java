@@ -16,6 +16,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     long countByReadFalse();
 
+    long countByRecipientIdAndReadFalse(UUID recipientId);
+
     @Query("select n.type as type, count(n) as total from Notification n group by n.type")
     List<NotificationTypeCount> countByType();
 }

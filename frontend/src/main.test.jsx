@@ -15,14 +15,29 @@ it('starts the real app: an admin session opens on /admin with the dashboard and
   const user = userEvent.setup();
   const get = apiClient.get;
   jest.spyOn(apiClient, 'get').mockImplementation((path) => {
-    if (path === '/notifications') {
-      return Promise.resolve([
-        { id: 41, title: 'Enrollment confirmed', read: false },
-        { id: 42, title: 'Assessment result available', read: false },
-      ]);
+    if (path === '/notifications?page=0&size=20') {
+      return Promise.resolve({
+        content: [
+          { id: 41, title: 'Enrollment confirmed', read: false },
+          { id: 42, title: 'Assessment result available', read: false },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 2,
+        totalPages: 1,
+      });
+    }
+    if (path === '/notifications/unread-count') {
+      return Promise.resolve({ unread: 2 });
+    }
+    if (path === '/admin/users?page=0&size=1') {
+      return Promise.resolve({ items: [], page: 0, size: 1, totalItems: 5, totalPages: 5 });
+    }
+    if (path === '/courses/manage?page=0&size=1') {
+      return Promise.resolve({ content: [], page: 0, size: 1, totalElements: 3, totalPages: 3 });
     }
     if (path === '/admin/reports/summary') {
-      return Promise.resolve({ totalUsers: 7, totalCourses: 2, totalEnrolments: 3, totalCompletions: 1 });
+      return Promise.resolve({ totalNotifications: 7, unreadNotifications: 2, notificationsByType: { ENROLLMENT_CONFIRMED: 7 } });
     }
     return get(path);
   });
@@ -43,7 +58,8 @@ it('starts the real app: an admin session opens on /admin with the dashboard and
 
     expect(await app.findByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
     expect(window.location.pathname).toBe('/admin');
-    expect(within(await app.findByRole('region', { name: 'Users' })).getByText('7')).toBeVisible();
+    expect(within(await app.findByRole('region', { name: 'Notifications sent' })).getByText('7')).toBeVisible();
+    expect(within(app.getByRole('region', { name: 'Users' })).getByText('5')).toBeVisible();
 
     await user.click(await app.findByRole('button', { name: 'Notifications, 2 unread' }));
     await user.click(app.getByRole('button', { name: 'Mark Enrollment confirmed as read' }));

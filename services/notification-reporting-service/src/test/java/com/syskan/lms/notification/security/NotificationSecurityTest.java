@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.syskan.lms.notification.application.NotificationService;
 import com.syskan.lms.notification.application.ReportSummary;
+import com.syskan.lms.notification.application.UnreadCount;
 import com.syskan.lms.notification.domain.Notification;
 import com.syskan.lms.notification.domain.NotificationType;
 import com.syskan.lms.notification.support.MySqlTestBase;
@@ -62,6 +63,17 @@ class NotificationSecurityTest extends MySqlTestBase {
         mvc.perform(get("/api/v1/notifications").with(as(learner, "LEARNER")))
                 .andExpect(status().isOk());
         verify(notifications).getMyNotifications(eq(learner), any());
+    }
+
+    @Test
+    void unreadCountNeedsATokenAndUsesItsSubject() throws Exception {
+        when(notifications.unreadCount(learner)).thenReturn(new UnreadCount(3));
+
+        mvc.perform(get("/api/v1/notifications/unread-count")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/notifications/unread-count").with(as(learner, "LEARNER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unread").value(3));
+        verify(notifications).unreadCount(learner);
     }
 
     @Test
