@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 // One row of the courses table.
@@ -21,6 +22,8 @@ import org.hibernate.type.SqlTypes;
 // the lifecycle rule (review request).
 @Entity
 @Table(name = "courses")
+// Deleted courses are left out of every query made through this entity.
+@SQLRestriction("deleted_at IS NULL")
 public class Course extends BaseEntity {
 
     @Column(nullable = false, length = 200)
@@ -54,6 +57,9 @@ public class Course extends BaseEntity {
 
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     protected Course() {
     }
@@ -129,6 +135,15 @@ public class Course extends BaseEntity {
     public void archive() {
         requireMoveTo(CourseStatus.ARCHIVED);
         status = CourseStatus.ARCHIVED;
+    }
+
+    // Soft delete: only DRAFT and ARCHIVED courses. The category is released so it can be deleted.
+    public void delete(LocalDateTime now) {
+        if (status == CourseStatus.PUBLISHED) {
+            throw new CoursePublishedException();
+        }
+        deletedAt = now;
+        category = null;
     }
 
     private void requireMoveTo(CourseStatus next) {

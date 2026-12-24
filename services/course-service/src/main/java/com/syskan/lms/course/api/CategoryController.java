@@ -11,7 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-// Any signed-in user can list categories; only an admin can add or change them.
+// Any signed-in user can list categories; only an admin can add, change or delete them.
 @RestController
 @RequestMapping("/api/v1/categories")
 public class CategoryController {
@@ -44,6 +44,13 @@ public class CategoryController {
     public CategoryResponse update(@PathVariable UUID id, @Valid @RequestBody CategoryRequest body) {
         requireAdmin();
         return service.update(id, body);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        requireAdmin();
+        service.delete(id);
     }
 
     private void requireAdmin() {

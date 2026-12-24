@@ -65,6 +65,12 @@ public class CourseController {
         return service.updateCourse(user.writer(), id, body);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        service.deleteCourse(user.writer(), id);
+    }
+
     @PatchMapping("/{id}/publish")
     public CourseResponse publish(@PathVariable UUID id) {
         return service.publishCourse(user.writer(), id);
