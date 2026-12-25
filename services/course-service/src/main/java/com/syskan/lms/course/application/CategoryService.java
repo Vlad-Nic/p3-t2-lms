@@ -2,7 +2,9 @@ package com.syskan.lms.course.application;
 
 import com.syskan.lms.course.domain.Category;
 import com.syskan.lms.course.domain.CategoryExistsException;
+import com.syskan.lms.course.domain.CategoryInUseException;
 import com.syskan.lms.course.infrastructure.CategoryRepository;
+import com.syskan.lms.course.infrastructure.CourseRepository;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -18,8 +20,11 @@ public class CategoryService {
 
     private final CategoryRepository categories;
 
-    public CategoryService(CategoryRepository categories) {
+    private final CourseRepository courses;
+
+    public CategoryService(CategoryRepository categories, CourseRepository courses) {
         this.categories = categories;
+        this.courses = courses;
     }
 
     @Transactional(readOnly = true)
@@ -43,6 +48,20 @@ public class CategoryService {
         }
         category.change(name, clean(request.description()));
         return save(category);
+    }
+
+    public void delete(UUID id) {
+        Category category = categories.findById(id).orElseThrow(() -> new CategoryNotFoundException(id));
+        if (courses.existsByCategory_Id(id)) {
+            throw new CategoryInUseException();
+        }
+        // The foreign key is the last guard if a course takes this category at the same moment.
+        try {
+            categories.delete(category);
+            categories.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new CategoryInUseException();
+        }
     }
 
     // The unique key is the last guard when two admins save the same name at once.
