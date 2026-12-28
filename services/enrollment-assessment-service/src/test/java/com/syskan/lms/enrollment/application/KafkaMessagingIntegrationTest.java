@@ -80,8 +80,9 @@ class KafkaMessagingIntegrationTest extends MySqlTestBase {
 
     // Same suite-level lifecycle as MySqlTestBase; Ryuk cleans up the broker.
     private static final KafkaContainer KAFKA = new KafkaContainer(
-            DockerImageName.parse("apache/kafka-native:4.0.0"))
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            DockerImageName.parse("apache/kafka:4.0.0"))
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(3);
 
     static {
         KAFKA.start();
