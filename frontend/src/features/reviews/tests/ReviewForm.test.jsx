@@ -12,26 +12,26 @@ function fillAndSubmit({ stars, text } = {}) {
 }
 
 test("submits the rating and text, then shows the pending-approval message", async () => {
-    const review = { id: 1, rating: 4, content: "Solid course" };
+    const review = { id: 1, rating: 4, comment: "Solid course" };
     const submitReview = jest.fn().mockResolvedValue(review);
     const onSubmitted = jest.fn();
     render(<ReviewForm enrollmentId={12} submitReview={submitReview} onSubmitted={onSubmitted} />);
 
     fillAndSubmit({ stars: 4, text: "  Solid course  " });
 
-    expect(await screen.findByRole("status")).toHaveTextContent("once an admin approves it");
-    expect(submitReview).toHaveBeenCalledWith(12, { rating: 4, content: "Solid course" });
+    expect(await screen.findByRole("status")).toHaveTextContent("Thanks! Your review is posted.");
+    expect(submitReview).toHaveBeenCalledWith(12, { rating: 4, comment: "Solid course" });
     expect(onSubmitted).toHaveBeenCalledWith(review);
 });
 
-test("sends null content when the text is left empty", async () => {
+test("sends a null comment when the text is left empty", async () => {
     const submitReview = jest.fn().mockResolvedValue({ id: 1 });
     render(<ReviewForm enrollmentId={12} submitReview={submitReview} />);
 
     fillAndSubmit({ stars: 5 });
 
     await screen.findByRole("status");
-    expect(submitReview).toHaveBeenCalledWith(12, { rating: 5, content: null });
+    expect(submitReview).toHaveBeenCalledWith(12, { rating: 5, comment: null });
 });
 
 test("asks for a rating before submitting", () => {

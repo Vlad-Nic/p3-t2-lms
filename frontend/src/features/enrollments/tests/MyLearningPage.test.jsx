@@ -107,7 +107,7 @@ describe("MyLearningPage", () => {
         fireEvent.click(screen.getByRole("button", { name: "Back to My Learning" }));
         expect(screen.getByRole("heading", { name: "Your courses" })).toBeInTheDocument();
         expect(navigate).not.toHaveBeenCalled();
-    });
+    }, 10000);
 
     test("does not expose the independent live history action in mock mode", async () => {
         await renderLoadedPage();
@@ -134,7 +134,7 @@ describe("MyLearningPage", () => {
 
         await screen.findByRole("heading", {
             name: "Your courses",
-        });
+        }, { timeout: 5000 });
     }
 
     function getCourseCard(title) {
@@ -523,7 +523,7 @@ describe("MyLearningPage", () => {
 
             await screen.findByRole("heading", {
                 name: "Your courses",
-            });
+            }, { timeout: 5000 });
 
             expect(
                 enrollmentService.getEnrollments

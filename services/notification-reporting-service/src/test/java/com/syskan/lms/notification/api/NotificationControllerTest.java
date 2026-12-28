@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.syskan.lms.notification.application.NotificationService;
 import com.syskan.lms.notification.application.ReportSummary;
+import com.syskan.lms.notification.application.UnreadCount;
 import com.syskan.lms.notification.common.ApiException;
 import com.syskan.lms.notification.common.GlobalExceptionHandler;
 import com.syskan.lms.notification.domain.Notification;
@@ -90,6 +91,15 @@ class NotificationControllerTest {
         mvc.perform(get("/api/v1/notifications").principal(caller(userId, "LEARNER")).param("sort", "bogus"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_SORT"));
+    }
+
+    @Test
+    void unreadCountIsForTheCaller() throws Exception {
+        when(notificationService.unreadCount(userId)).thenReturn(new UnreadCount(27));
+
+        mvc.perform(get("/api/v1/notifications/unread-count").principal(caller(userId, "LEARNER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unread").value(27));
     }
 
     @Test

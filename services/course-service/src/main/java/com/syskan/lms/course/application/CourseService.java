@@ -114,6 +114,10 @@ public class CourseService {
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
+    public void deleteCourse(CourseActor actor, UUID courseId) {
+        ownedCourse(actor, courseId).delete(now());
+    }
+
     private Course ownedCourse(CourseActor actor, UUID id) {
         Course course = findCourse(id);
         actor.requireOwner(course.getTrainerId());

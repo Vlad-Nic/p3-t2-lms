@@ -17,13 +17,26 @@ export class CourseApiError extends Error {
     }
 }
 
-// Match numeric Long-style identifiers without accepting unsafe JS integers.
+// course-service (Project 3) uses UUIDs. Positive whole numbers are still accepted
+// for the older Project 2 data used by the existing tests.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function validId(value) {
-    return (
-        (typeof value === "string" || typeof value === "number") &&
-        /^[1-9]\d*$/.test(String(value)) &&
-        Number.isSafeInteger(Number(value))
-    );
+    if (typeof value !== "string" && typeof value !== "number") return false;
+    const text = String(value);
+    return UUID.test(text) || (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(value)));
+}
+
+// course-service sends flat categoryId and categoryName. The pages read
+// course.category, so build it here, in one place.
+function toCourse(course) {
+    if (course === null || typeof course !== "object" || !("categoryId" in course)) return course;
+    return {
+        ...course,
+        category: course.categoryId ? { id: course.categoryId, name: course.categoryName } : null,
+        // course-service has no soft delete, so a course it returns is active.
+        isActive: course.isActive ?? true,
+    };
 }
 
 function resourceId(value) {
@@ -88,7 +101,7 @@ export function createCourseApi({ client = sharedApiClient } = {}) {
     }
 
     async function courseRequest(path, options, expectedId) {
-        const value = await request(path, options);
+        const value = toCourse(await request(path, options));
         if (!isCourse(value) || (expectedId !== undefined && String(value.id) !== String(expectedId))) {
             throw invalidResponse();
         }
@@ -110,22 +123,24 @@ export function createCourseApi({ client = sharedApiClient } = {}) {
             throw new CourseApiError(400, "INVALID_FILTERS", "Check the search and pagination values.");
         }
         const params = new URLSearchParams();
-        if (query.trim()) params.set("query", query.trim());
+        if (query.trim()) params.set("q", query.trim());
         if (categoryId !== "") params.set("categoryId", resourceId(categoryId));
         params.set("page", String(page));
         params.set("size", String(size));
         const result = await request(`${path}?${params}`);
-        if (!result || !Array.isArray(result.items) ||
-            !result.items.every(checkItem) ||
-            new Set(result.items.map((item) => String(item.id))).size !== result.items.length ||
+        // The server's list is called "content"; the pages receive it as "items".
+        const items = Array.isArray(result?.content) ? result.content.map(toCourse) : null;
+        if (!items || !items.every(checkItem) ||
+            new Set(items.map((item) => String(item.id))).size !== items.length ||
             result.page !== page || result.size !== size ||
             !Number.isSafeInteger(result.totalElements) || result.totalElements < 0 ||
             !Number.isSafeInteger(result.totalPages) || result.totalPages < 0 ||
             result.totalPages !== Math.ceil(result.totalElements / size) ||
-            result.items.length !== Math.min(size, Math.max(0, result.totalElements - page * size))) {
+            items.length !== Math.min(size, Math.max(0, result.totalElements - page * size))) {
             throw invalidResponse();
         }
-        return result;
+        const { totalElements, totalPages } = result;
+        return { items, page, size, totalElements, totalPages };
     }
 
     const searchCoursesPage = (filters) => readPage("/courses", filters, isCourse);

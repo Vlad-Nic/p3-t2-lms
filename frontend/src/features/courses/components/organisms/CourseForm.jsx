@@ -4,7 +4,7 @@ import Button from "../../../../components/atoms/Button.jsx";
 // Organism: the title / description / category form used to create or edit a course.
 // It checks the same limits as the server (title required, max 200; description
 // required) so most mistakes are caught before a request is sent.
-// onSubmit receives { title, description, categoryId } with categoryId as a number or null.
+// onSubmit receives { title, description, categoryId } with categoryId as an ID or null.
 export default function CourseForm({ initialCourse, categories, onSubmit, submitLabel = "Save course", saving = false }) {
     const [title, setTitle] = useState(initialCourse?.title ?? "");
     const [description, setDescription] = useState(initialCourse?.description ?? "");
@@ -23,7 +23,8 @@ export default function CourseForm({ initialCourse, categories, onSubmit, submit
         onSubmit({
             title: title.trim(),
             description: description.trim(),
-            categoryId: categoryId ? Number(categoryId) : null,
+            // UUIDs stay as text; only older numeric IDs are turned into numbers.
+            categoryId: /^\d+$/.test(categoryId) ? Number(categoryId) : categoryId || null,
         });
     }
 

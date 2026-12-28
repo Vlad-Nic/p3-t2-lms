@@ -8,7 +8,7 @@ import { getPreviewCompletionSummary } from "../features/reporting/mocks/preview
 async function loadCompletionSummary() {
     const enrollments = await enrollmentService.getEnrollments();
     const activeEnrollments = enrollments.filter(({ status }) =>
-        status === "ACTIVE" || status === "COMPLETED",
+        status === "ACTIVE" || status === "CONFIRMED" || status === "COMPLETED",
     );
     return {
         totalEnrolments: activeEnrollments.length,

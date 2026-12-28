@@ -28,6 +28,11 @@ public class NotificationService {
         return notifications.findAllByRecipientId(recipientId, pageable);
     }
 
+    @Transactional(readOnly = true)
+    public UnreadCount unreadCount(UUID recipientId) {
+        return new UnreadCount(notifications.countByRecipientIdAndReadFalse(recipientId));
+    }
+
     @Transactional
     public Notification markRead(UUID notificationId, UUID callerId) {
         Notification notification = notifications.findById(notificationId)

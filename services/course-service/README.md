@@ -19,6 +19,7 @@ All endpoints require a valid RS256 bearer JWT issued by `identity-service` (ADR
 | `GET /api/v1/courses/{id}` | Authenticated | `PUBLISHED`: any reader. `DRAFT`/`ARCHIVED`: owning trainer or `ADMIN` only (others get `403`). Missing: `404`. |
 | `POST /api/v1/courses` | `TRAINER`, `ADMIN` | Creates a `DRAFT` course (`201 Created`). Trainers can only assign themselves; admins can assign any trainer. |
 | `PUT /api/v1/courses/{id}` | Owning `TRAINER`, `ADMIN` | Updates course details with optimistic locking (`version`); returns `409 CONCURRENT_UPDATE` on stale version. |
+| `DELETE /api/v1/courses/{id}` | Owning `TRAINER`, `ADMIN` | Soft-deletes a `DRAFT` or `ARCHIVED` course (`204`); `PUBLISHED` returns `409 COURSE_PUBLISHED`. |
 | `PATCH /api/v1/courses/{id}/publish` | Owning `TRAINER`, `ADMIN` | Transitions `DRAFT` -> `PUBLISHED`, sets UTC `publishedAt`, and writes `CoursePublished` to `outbox`. |
 | `PATCH /api/v1/courses/{id}/archive` | Owning `TRAINER`, `ADMIN` | Transitions `PUBLISHED` -> `ARCHIVED` and writes `CourseArchived` to `outbox`. |
 
@@ -28,6 +29,7 @@ All endpoints require a valid RS256 bearer JWT issued by `identity-service` (ADR
 | --- | --- | --- |
 | `GET /api/v1/categories` | `LEARNER`, `TRAINER`, `ADMIN` | Paged list, A-Z (`page`, `size`). |
 | `POST /api/v1/categories` | `ADMIN` | Creates a category (`201`); duplicate name returns `409 CATEGORY_EXISTS`. |
+| `DELETE /api/v1/categories/{id}` | `ADMIN` | Deletes an unused category (`204`); otherwise `409 CATEGORY_IN_USE`. |
 | `PUT /api/v1/categories/{id}` | `ADMIN` | Renames or edits it; `404 CATEGORY_NOT_FOUND`, `409 CATEGORY_EXISTS`. |
 
 ## Database & Seed Data (ADR 0001)

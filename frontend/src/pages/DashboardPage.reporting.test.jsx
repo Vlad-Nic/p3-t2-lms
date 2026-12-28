@@ -29,7 +29,7 @@ function signIn(roles) {
 it("calculates the completion summary from the signed-in learner's enrollments", async () => {
     signIn(["LEARNER"]);
     enrollmentService.getEnrollments.mockResolvedValue([
-        { id: 10, status: "ACTIVE" },
+        { id: 10, status: "CONFIRMED" },
         { id: 11, status: "COMPLETED" },
         { id: 12, status: "COMPLETED" },
         { id: 13, status: "CANCELLED" },

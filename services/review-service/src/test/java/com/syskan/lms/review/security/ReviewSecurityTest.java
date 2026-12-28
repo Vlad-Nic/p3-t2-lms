@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
@@ -108,6 +109,21 @@ class ReviewSecurityTest extends MySqlTestBase {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"HIDDEN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.moderationStatus").value("HIDDEN"));
+    }
+
+    @Test
+    void onlyAdminsListReviewsForModeration() throws Exception {
+        when(reviews.getReviewsForModeration(any(), any())).thenReturn(Page.empty());
+
+        mvc.perform(get("/api/v1/admin/reviews")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/reviews").with(as(learner, "LEARNER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get("/api/v1/admin/reviews").with(as(UUID.randomUUID(), "TRAINER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/reviews").with(as(UUID.randomUUID(), "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
     }
 
     @Test

@@ -1,7 +1,13 @@
-// Sample admin totals for Sprint 1 (no backend yet). M6 replaces this with an API call in Sprint 2.
 export const previewSummary = Object.freeze({
-    totalUsers: 120,
-    totalCourses: 18,
-    totalEnrolments: 240,
-    totalCompletions: 86,
+    totalUsers: 48,
+    totalCourses: 12,
+    totalNotifications: 120,
+    unreadNotifications: 34,
+    notificationsByType: Object.freeze({
+        ENROLLMENT_CONFIRMED: 52,
+        ENROLLMENT_REJECTED: 6,
+        ASSESSMENT_GRADED: 41,
+        COURSE_ARCHIVED: 3,
+        REVIEW_POSTED: 18,
+    }),
 });

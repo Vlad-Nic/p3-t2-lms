@@ -10,7 +10,13 @@ export default function MetricCard({ label, value }) {
       aria-labelledby={headingId}
     >
       <h3 id={headingId}>{label}</h3>
-      <p className="m6-reporting__metric-value">{value}</p>
+      <p
+        className={`m6-reporting__metric-value${
+          typeof value === 'number' ? '' : ' m6-reporting__metric-value--text'
+        }`}
+      >
+        {value}
+      </p>
     </section>
   );
 }

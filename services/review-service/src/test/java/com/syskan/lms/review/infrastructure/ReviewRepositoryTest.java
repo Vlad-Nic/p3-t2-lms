@@ -108,6 +108,21 @@ class ReviewRepositoryTest extends MySqlTestBase {
     }
 
     @Test
+    void moderationListingFiltersByStatusAcrossCourses() {
+        reviews.saveAndFlush(newReview(courseId, 5));
+        reviews.saveAndFlush(newReview(UUID.randomUUID(), 4));
+        Review hidden = reviews.saveAndFlush(newReview(courseId, 1));
+        hidden.moderate(ReviewModerationStatus.HIDDEN, UUID.randomUUID());
+        reviews.saveAndFlush(hidden);
+
+        Page<Review> hiddenPage = reviews.findAllByModerationStatus(ReviewModerationStatus.HIDDEN, PageRequest.of(0, 10));
+        Page<Review> visiblePage = reviews.findAllByModerationStatus(ReviewModerationStatus.VISIBLE, PageRequest.of(0, 10));
+
+        assertThat(hiddenPage.getContent()).extracting(Review::getId).containsExactly(hidden.getId());
+        assertThat(visiblePage.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
     void ratingSummaryCountsAndAveragesVisibleReviewsOnly() {
         reviews.saveAndFlush(newReview(courseId, 5));
         reviews.saveAndFlush(newReview(courseId, 4));

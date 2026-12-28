@@ -1,43 +1,48 @@
-# M6 Notifications — Sprint 1
+# M6 Notifications
 
-Implements the notification bell, unread count, expandable list,
-mark-as-read action, and empty state for issue #69.
+## Bell (every signed-in page)
 
-## Components
+NotificationCenter loads `GET /api/v1/notifications?page=0&size=20` when the
+app starts and again each time the bell opens. The service returns a page
+(`{ content, page, size, totalElements, totalPages }`), newest first. A response
+that is not a page shows the load error instead of an empty list.
 
-- NotificationBell: atom containing the accessible bell and count badge.
-- NotificationItem: molecule displaying a notification and its read action.
-- NotificationPanel: displays notifications and controls the dropdown.
-- NotificationCenter: owns notification state and handles marking items read.
+The badge and the "N unread" line use `GET /api/v1/notifications/unread-count`,
+loaded together with the list, so they count every unread notification, not
+just the first 20. After a successful mark-as-read the count drops by one; a
+refresh that started before the save is corrected so the item isn't counted
+twice. If the count request fails, the badge falls back to counting the loaded
+page.
 
-## Data contract
+Each notification has `id` (UUID), `type`, `title`, `body`, `read`, `readAt`
+and `createdAt`. NotificationItem shows the title, body and time.
 
-Each notification contains:
-- id: a unique identifier.
-- title: notification text.
-- read: a boolean indicating whether it has been read.
+Mark as read calls `PATCH /api/v1/notifications/{id}/read`. Duplicate clicks
+are blocked while a save is in flight, a failed save keeps the item unread,
+and a refresh that started before a save does not undo it.
 
-NotificationPanel receives notifications and an onMarkRead(id) callback.
-NotificationCenter accepts initialNotifications to seed state when mounted.
-Later changes to initialNotifications do not automatically replace that state.
+## Notification settings (`/notifications/preferences`)
 
-## Current integration
+NotificationPreferencesPage loads `GET /api/v1/notifications/preferences`
+(every type, default on) and saves each checkbox change with
+`PUT /api/v1/notifications/preferences` sending only that type, for example
+`{ "REVIEW_POSTED": false }`. The list is locked while a change saves, and a
+failed save keeps the previous value.
 
-App.jsx mounts NotificationCenter using sample notifications.
-Read status is held in memory and resets when the page reloads.
-Backend loading, persistence, authorization, and API error handling
-are planned for Sprint 2.
+## Files
+
+- `services/notificationApi.js`: every M6 endpoint the frontend calls.
+- `notificationTypes.js`: notification types with labels, shared with the admin dashboard.
+- `NotificationCenter.jsx`, `NotificationPanel.jsx`, `components/`: the bell.
+- `pages/NotificationPreferencesPage.jsx`: the settings page.
 
 ## Verification
 
-From the repository root:
+    npm.cmd --prefix .\frontend run test:run
+    npm.cmd --prefix .\frontend run build
 
-npm.cmd --prefix .\frontend run test:run -- --coverage "--collectCoverageFrom=src/**/*.{js,jsx}"
-npm.cmd --prefix .\frontend run build
-
-Manual demo:
-1. Open the bell and confirm the initial unread count is 2.
-2. Mark an unread notification as read; the count becomes 1.
-3. Confirm its title remains visible and its read button disappears.
-4. Mark the remaining unread notification; the count becomes 0.
-5. Close and reopen the dropdown.
+Manual check against `docker compose up`:
+1. Enroll a learner. The bell shows "Enrollment confirmed" with its body.
+2. Mark it read. The count drops and stays dropped after reopening the bell.
+3. Turn off "Assessment graded" in Notification settings, pass an assessment,
+   and confirm no new notification arrives.

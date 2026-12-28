@@ -25,7 +25,11 @@ Tests start a real MySQL 8.4 in Docker through Testcontainers, so Docker Desktop
 
 ## Security
 
-Every `/api/**` call needs the identity-service access token (`Authorization: Bearer ...`), passed through by the gateway. It is checked against identity's JWKS (`JWKS_URI`): RS256, issuer `JWT_ISSUER`, audience `lms-api`, not expired, `status` ACTIVE, known `roles`, UUID `sub`. The `sub` is the caller: `GET /notifications` and `PATCH /notifications/{id}/read` only touch the caller's own notifications, and `GET /admin/reports/summary` needs ADMIN. Missing or invalid token: 401 `UNAUTHENTICATED`; wrong role: 403 `FORBIDDEN`. `/actuator/health/**` and `/actuator/prometheus` stay open inside the Docker network.
+Every `/api/**` call needs the identity-service access token (`Authorization: Bearer ...`), passed through by the gateway. It is checked against identity's JWKS (`JWKS_URI`): RS256, issuer `JWT_ISSUER`, audience `lms-api`, not expired, `status` ACTIVE, known `roles`, UUID `sub`. The `sub` is the caller: `GET /notifications`, `GET /notifications/unread-count` and `PATCH /notifications/{id}/read` only touch the caller's own notifications, and `GET /admin/reports/summary` needs ADMIN. Missing or invalid token: 401 `UNAUTHENTICATED`; wrong role: 403 `FORBIDDEN`. `/actuator/health/**` and `/actuator/prometheus` stay open inside the Docker network.
+
+## Unread count
+
+`GET /api/v1/notifications/unread-count` returns `{"unread": 27}`: every unread notification the caller has, not just the ones on the current page. The frontend bell uses it for its badge.
 
 ## Events consumed (P3-NT-002)
 

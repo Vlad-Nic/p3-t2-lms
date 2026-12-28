@@ -159,6 +159,24 @@ class ReviewServiceTest {
     }
 
     @Test
+    void moderationListWithoutAStatusReturnsEveryReview() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Page<Review> page = new PageImpl<>(List.of(review()));
+        when(reviews.findAll(pageable)).thenReturn(page);
+
+        assertThat(service.getReviewsForModeration(null, pageable)).isSameAs(page);
+    }
+
+    @Test
+    void moderationListCanBeLimitedToOneStatus() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Page<Review> page = new PageImpl<>(List.of(review()));
+        when(reviews.findAllByModerationStatus(ReviewModerationStatus.HIDDEN, pageable)).thenReturn(page);
+
+        assertThat(service.getReviewsForModeration(ReviewModerationStatus.HIDDEN, pageable)).isSameAs(page);
+    }
+
+    @Test
     void moderateReviewHidesItAndRecordsTheAdmin() {
         Review review = review();
         UUID admin = UUID.randomUUID();

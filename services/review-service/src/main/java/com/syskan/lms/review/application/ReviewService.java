@@ -80,6 +80,11 @@ public class ReviewService {
         return new RatingSummary(courseId, average == null ? 0.0 : average, count);
     }
 
+    @Transactional(readOnly = true)
+    public Page<Review> getReviewsForModeration(ReviewModerationStatus status, Pageable pageable) {
+        return status == null ? reviews.findAll(pageable) : reviews.findAllByModerationStatus(status, pageable);
+    }
+
     @Transactional
     public Review moderateReview(UUID reviewId, ReviewModerationStatus status, UUID adminId) {
         Review review = reviews.findById(reviewId)

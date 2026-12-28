@@ -2,6 +2,7 @@ package com.syskan.lms.notification.api;
 
 import com.syskan.lms.notification.application.NotificationService;
 import com.syskan.lms.notification.application.ReportSummary;
+import com.syskan.lms.notification.application.UnreadCount;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
@@ -33,6 +34,12 @@ public class NotificationController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return PageResponse.from(notificationService.getMyNotifications(userId(caller), pageable)
                 .map(NotificationResponse::from));
+    }
+
+    @GetMapping("/notifications/unread-count")
+    @Operation(summary = "How many of the caller's notifications are unread, across every page")
+    public UnreadCount getMyUnreadCount(JwtAuthenticationToken caller) {
+        return notificationService.unreadCount(userId(caller));
     }
 
     @PatchMapping("/notifications/{notificationId}/read")

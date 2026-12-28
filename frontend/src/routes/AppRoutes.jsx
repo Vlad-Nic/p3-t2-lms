@@ -9,6 +9,7 @@ import DashboardPage from "../pages/DashboardPage.jsx";
 import ForbiddenPage from "../pages/ForbiddenPage.jsx";
 import NotFoundPage from "../pages/NotFoundPage.jsx";
 import AdminDashboardRoute from "../features/reporting/pages/AdminDashboardRoute.jsx";
+import NotificationPreferencesPage from "../features/notifications/pages/NotificationPreferencesPage.jsx";
 import MyLearningPage from "../features/enrollments/pages/MyLearningPage.jsx";
 import LearnerAssessmentsPage from "../features/enrollments/pages/LearnerAssessmentsPage.jsx";
 import CourseReviewsRoute from "../features/reviews/pages/CourseReviewsRoute.jsx";
@@ -45,6 +46,7 @@ export default function AppRoutes() {
             <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
                     <Route path="/dashboard" element={<DashboardPage />} />
+                    <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
                     {/* M2: course catalogue and course details (any logged-in user) */}
                     <Route path="/courses" element={<CatalogueWithManageLink />} />
                     <Route path="/courses/:courseId" element={<CourseDetailsRoute />} />

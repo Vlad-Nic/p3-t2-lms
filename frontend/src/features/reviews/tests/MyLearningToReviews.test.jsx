@@ -24,11 +24,12 @@ jest.mock("../../enrollments/services/enrollmentCourseService.js", () => ({
 
 jest.mock("../services/reviewApi.js", () => ({
     getCourseRating: jest.fn().mockResolvedValue({ courseId: 101, averageRating: 0, reviewCount: 0 }),
-    getCourseReviews: jest.fn().mockResolvedValue([]),
+    getCourseReviews: jest.fn().mockResolvedValue({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
     getMyEnrollments: jest.fn().mockResolvedValue([{ id: 25, courseId: 101, status: "COMPLETED" }]),
     getMyReview: jest.fn().mockRejectedValue({ status: 404 }),
     createReview: jest.fn(),
-    getModerationQueue: jest.fn().mockResolvedValue([]),
+    getReviewsForModeration: jest.fn().mockResolvedValue({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+    getCourseTitle: jest.fn().mockResolvedValue(null),
     moderateReview: jest.fn(),
 }));
 

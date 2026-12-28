@@ -14,9 +14,9 @@ function setup(result = response(course)) {
 }
 
 test("lists manageable courses with page and size", async () => {
-    const page = { items: [course], page: 0, size: 20, totalElements: 1, totalPages: 1 };
+    const page = { content: [course], page: 0, size: 20, totalElements: 1, totalPages: 1 };
     const { api, fetchImpl } = setup(response(page));
-    await expect(api.listManageableCourses()).resolves.toEqual(page);
+    await expect(api.listManageableCourses()).resolves.toEqual({ items: [course], page: 0, size: 20, totalElements: 1, totalPages: 1 });
     expect(fetchImpl.mock.calls[0][0]).toBe("/api/v1/courses/manage?page=0&size=20");
 });
 

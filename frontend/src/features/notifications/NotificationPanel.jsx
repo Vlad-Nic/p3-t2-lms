@@ -5,6 +5,7 @@ import './NotificationPanel.css';
 
 export default function NotificationPanel({
   notifications = [],
+  unreadCount: totalUnread = null,
   onMarkRead,
   onOpen,
   pendingReadIds,
@@ -20,7 +21,7 @@ export default function NotificationPanel({
   }
 
   // Derive the count from the notification data.
-  const unreadCount = notifications.filter(
+  const unreadCount = totalUnread ?? notifications.filter(
     (notification) => !notification.read,
   ).length;
 

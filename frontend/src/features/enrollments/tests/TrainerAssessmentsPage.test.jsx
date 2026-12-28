@@ -899,6 +899,22 @@ describe("TrainerAssessmentsPage", () => {
             expect(screen.queryByText(/Preview mode/)).not.toBeInTheDocument();
             expect(screen.queryByRole("option", { name: "Java Fundamentals" })).not.toBeInTheDocument();
         });
+        test("includes draft courses in the live selector and loads their assessments", async () => {
+            const draftId = "21000000-0000-4000-8000-000000000001";
+            courseDiscoveryApi.getTrainerCourses.mockResolvedValue([
+                { id: 901, title: "Assigned course", status: "PUBLISHED" },
+                { id: draftId, title: "Draft course", status: "DRAFT" },
+            ]);
+            render(<TrainerAssessmentsPage />);
+            await screen.findByRole("option", { name: "Draft course" });
+            await waitFor(() => expect(assessmentService.getCourseAssessments).toHaveBeenCalledWith(901));
+
+            fireEvent.change(screen.getByLabelText("Course", { exact: true }), {
+                target: { value: draftId },
+            });
+            await waitFor(() => expect(assessmentService.getCourseAssessments).toHaveBeenCalledWith(draftId));
+        });
+
         test("does not list assessments if no assigned courses exist", async () => {
             courseDiscoveryApi.getTrainerCourses.mockResolvedValue([]);
             render(<TrainerAssessmentsPage />);

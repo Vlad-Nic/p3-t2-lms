@@ -33,6 +33,7 @@ All paths go through the gateway under `/api/v1`. Swagger UI lists every endpoin
 | `GET /api/v1/enrollments/{enrollmentId}/review` | Learner who owns the enrollment | The learner's own review, VISIBLE or HIDDEN. 404 if none, 403 for another learner |
 | `GET /api/v1/courses/{courseId}/reviews` | Any authenticated user | VISIBLE reviews, paged with `page`, `size` and `sort` (default 20, newest first) |
 | `GET /api/v1/courses/{courseId}/rating` | Any authenticated user | Average rating and count of VISIBLE reviews. An unknown course returns 0 |
+| `GET /api/v1/admin/reviews` | ADMIN | Every review, VISIBLE and HIDDEN, for the moderation page. Optional `status=VISIBLE` or `status=HIDDEN`; paged with `page`, `size` and `sort` (default 20, newest first). An unknown status is 400 `INVALID_PARAMETER` |
 | `PATCH /api/v1/admin/reviews/{reviewId}/moderation` | ADMIN | Sets VISIBLE or HIDDEN and records who moderated it. 404 if the review does not exist |
 
 `GET /enrollments/{enrollmentId}/review` is an addition to the design doc's API table (section 4.8). It lets the frontend show a learner their own review, including one an admin has hidden.

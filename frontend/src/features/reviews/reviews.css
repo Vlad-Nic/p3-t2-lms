@@ -137,3 +137,38 @@
     margin-bottom: var(--m4-space-lg);
     text-decoration: none;
 }
+
+.m5-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.m5-moderation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.m5-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.m5-status--visible {
+  background: #e3ece7;
+  color: #1b5650;
+}
+
+.m5-status--hidden {
+  background: #f6e5df;
+  color: #a34532;
+}
+
+.m5-load-more {
+  margin-top: 16px;
+}
