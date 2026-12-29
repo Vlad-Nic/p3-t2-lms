@@ -34,6 +34,7 @@ public key.
 ### Public keys
 
 - `GET http://identity-service:8081/.well-known/jwks.json` (public, no auth).
+- Clients outside the Docker network (P4) use the gateway: `http://localhost:8080/.well-known/jwks.json`.
 - Consumers cache it about 5 minutes and refetch when they see an unknown `kid`.
 - The private key is a PKCS#8 PEM file mounted from a secret (`JWT_PRIVATE_KEY_LOCATION`).
   It is never committed. With no file set, a random key is made at start-up (dev/tests only).

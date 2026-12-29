@@ -35,7 +35,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-// The real gateway on a random port in front of six tiny fake services (JDK HttpServer, no
+// The real gateway on a random port in front of seven tiny fake services (JDK HttpServer, no
 // extra libraries). The fake identity-service also serves a JWKS with a test key, so tokens are
 // checked exactly like in Docker. Each fake answers with its name and the headers it received.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -48,7 +48,7 @@ class GatewayRoutingTest {
 
     static {
         for (String name : List.of("identity", "course", "content", "enrollment-assessment", "review",
-                "notification-reporting")) {
+                "notification-reporting", "assistant")) {
             SERVICES.put(name, fakeService(name));
         }
     }
@@ -102,7 +102,11 @@ class GatewayRoutingTest {
             "GET,    /api/v1/enrollments/e1/review,                   review",
             "PATCH,  /api/v1/admin/reviews/r1/moderation,             review",
             "GET,    /api/v1/notifications,                           notification-reporting",
-            "GET,    /api/v1/admin/reports/summary,                   notification-reporting"
+            "GET,    /api/v1/admin/reports/summary,                   notification-reporting",
+            "POST,   /api/v1/ask,                                     assistant",
+            "POST,   /api/v1/documents,                               assistant",
+            "GET,    /api/v1/documents/d1,                            assistant",
+            "POST,   /api/v1/reindex,                                 assistant"
     })
     void eachPathGoesToItsService(String method, String path, String service) {
         client.method(HttpMethod.valueOf(method)).uri(path)
@@ -163,6 +167,23 @@ class GatewayRoutingTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(AUDIENCE, ISSUER, Instant.now()))
                 .exchange()
                 .expectStatus().isNotFound();
+    }
+
+    @Test
+    void assistantNeedsAToken() {
+        List.of("/api/v1/ask", "/api/v1/documents", "/api/v1/reindex")
+                .forEach(path -> client.post().uri(path).exchange().expectStatus().isUnauthorized());
+    }
+
+    @Test
+    void publicKeysAreReadableWithoutATokenButNothingElseIs() {
+        client.get().uri("/.well-known/jwks.json").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.keys[0].kid").isEqualTo("test-kid")
+                .jsonPath("$.keys[0].d").doesNotExist(); // the private part
+        client.post().uri("/.well-known/jwks.json").exchange().expectStatus().isUnauthorized();
+        client.get().uri("/.well-known/other").exchange().expectStatus().isUnauthorized();
     }
 
     @Test

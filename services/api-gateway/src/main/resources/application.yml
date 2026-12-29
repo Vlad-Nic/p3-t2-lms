@@ -17,7 +17,7 @@ spring:
               order: 10
               uri: ${services.identity}
               predicates:
-                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/admin/users/**
+                - Path=/api/v1/auth/**,/api/v1/users/**,/api/v1/admin/users/**,/.well-known/jwks.json
             - id: content
               order: 20
               uri: ${services.content}
@@ -44,6 +44,15 @@ spring:
               uri: ${services.enrollment-assessment}
               predicates:
                 - Path=/api/v1/enrollments/**
+            # P4 knowledge assistant (repo p4-rag-assistant). Answers from a local model are slow,
+            # so this route waits longer than the 15s default.
+            - id: assistant
+              order: 70
+              uri: ${services.assistant}
+              predicates:
+                - Path=/api/v1/ask,/api/v1/documents/**,/api/v1/reindex
+              metadata:
+                response-timeout: 120000
             - id: course
               order: 100
               uri: ${services.course}
@@ -57,6 +66,7 @@ services:
   enrollment-assessment: ${ENROLLMENT_ASSESSMENT_URL:http://localhost:8084}
   review: ${REVIEW_URL:http://localhost:8085}
   notification-reporting: ${NOTIFICATION_REPORTING_URL:http://localhost:8086}
+  assistant: ${ASSISTANT_URL:http://localhost:8000}
 
 # Token contract: docs/adr/0002-identity-token-contract.md
 gateway:
