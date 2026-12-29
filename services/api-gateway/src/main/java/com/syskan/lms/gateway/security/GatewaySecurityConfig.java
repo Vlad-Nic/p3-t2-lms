@@ -28,8 +28,8 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 
-// Every request needs a valid identity-service token, except register/login/refresh, health and
-// CORS preflight. Checks: RS256 signature with the JWKS key (by kid), iss, aud, exp (ADR 0002).
+// Every request needs a valid identity-service token, except register/login/refresh, health, the
+// public signing keys (JWKS) and CORS preflight. Checks: RS256 signature with the JWKS key (by kid), iss, aud, exp (ADR 0002).
 @Configuration
 @EnableWebFluxSecurity
 @EnableConfigurationProperties(GatewayProperties.class)
@@ -51,6 +51,8 @@ public class GatewaySecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.POST, PUBLIC_POSTS).permitAll()
                         .pathMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        // Public keys only. P4 runs outside this Docker network and needs them.
+                        .pathMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(
                         new ReactiveJwtAuthenticationConverterAdapter(GatewaySecurityConfig::toAuthentication))))

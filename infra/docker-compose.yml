@@ -235,7 +235,11 @@ services:
       ENROLLMENT_ASSESSMENT_URL: http://enrollment-assessment-service:8084
       REVIEW_URL: http://review-service:8085
       NOTIFICATION_REPORTING_URL: http://notification-reporting-service:8086
+      # P4 (repo p4-rag-assistant) runs on your PC, outside this Docker network.
+      ASSISTANT_URL: ${ASSISTANT_URL:-http://host.docker.internal:8000}
       CORS_ALLOWED_ORIGINS: http://localhost:5173
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8080:8080"
 
