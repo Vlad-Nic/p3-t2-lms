@@ -1,0 +1,91 @@
+@import "../enrollments/styles/m4-base.css";
+
+.m5-chat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m4-space-md);
+}
+
+.m5-chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m4-space-md);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.m5-chat-message {
+    box-sizing: border-box;
+    max-width: min(44rem, 90%);
+    padding: var(--m4-space-md);
+    border: 1px solid var(--m4-color-border);
+    border-radius: var(--m4-radius-md);
+    background-color: var(--m4-color-surface);
+    color: var(--m4-color-text);
+}
+
+.m5-chat-message--user {
+    align-self: flex-end;
+    background-color: var(--m4-color-track);
+}
+
+.m5-chat-author {
+    font-size: 0.8125rem;
+}
+
+.m5-chat-text {
+    margin: var(--m4-space-xs) 0 0;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.m5-chat-note,
+.m5-chat-empty,
+.m5-chat-pending,
+.m5-chat-form small {
+    margin: 0;
+    color: var(--m4-color-muted);
+    font-size: 0.875rem;
+}
+
+.m5-chat-note {
+    margin-top: var(--m4-space-sm);
+}
+
+.m5-chat-sources {
+    margin-top: var(--m4-space-md);
+    padding-top: var(--m4-space-sm);
+    border-top: 1px solid var(--m4-color-border);
+    font-size: 0.875rem;
+}
+
+.m5-chat-sources ul {
+    margin: var(--m4-space-xs) 0 0;
+    padding-left: var(--m4-space-lg);
+    overflow-wrap: anywhere;
+}
+
+.m5-chat-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--m4-space-sm);
+}
+
+.m5-chat-form label {
+    font-weight: 600;
+}
+
+.m5-chat-form textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--m4-space-sm);
+    border: 1px solid var(--m4-color-border);
+    border-radius: var(--m4-radius-sm);
+    background-color: #FFFFFF;
+    color: var(--m4-color-text);
+    font: inherit;
+    resize: vertical;
+}

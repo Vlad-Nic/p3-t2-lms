@@ -14,6 +14,7 @@ import MyLearningPage from "../features/enrollments/pages/MyLearningPage.jsx";
 import LearnerAssessmentsPage from "../features/enrollments/pages/LearnerAssessmentsPage.jsx";
 import CourseReviewsRoute from "../features/reviews/pages/CourseReviewsRoute.jsx";
 import ReviewModerationPage from "../features/reviews/pages/ReviewModerationPage.jsx";
+import AssistantPage from "../features/assistant/pages/AssistantPage.jsx";
 import TrainerAssessmentsPage from "../features/enrollments/pages/TrainerAssessmentsPage.jsx";
 import { rolesFor } from "../config/navigation.js";
 import TrainerContentManagerPage from "../pages/TrainerContentManagerPage.jsx";
@@ -52,6 +53,7 @@ export default function AppRoutes() {
                     <Route path="/courses/:courseId" element={<CourseDetailsRoute />} />
                     {/* M5: reviews and rating for one course */}
                     <Route path="/courses/:courseId/reviews" element={<CourseReviewsRoute />} />
+                    <Route path="/assistant" element={<AssistantPage />} />
                     {/* M2 Step 20: course management (trainer or admin). /courses/manage, /courses/new
                         and /courses/categories are fixed paths, so React Router picks them over /courses/:courseId. */}
                     <Route element={<ProtectedRoute allowedRoles={[ROLES.TRAINER, ROLES.ADMIN]} />}>
